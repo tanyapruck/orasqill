@@ -60,6 +60,10 @@ orasqill status
 
 `oranit` **only initializes** project Skills, the index, and separate model routes without overwriting settings. All other terminal commands use `orasqill`. Optional `install-commands` exposes `/oranit` and `/configure-models` (Claude Code), or `$oranit` and `$configure-models` (Codex), at user level. **Restart the agent session** afterwards. It never installs the orchestrator or Delegate Tree globally; modified user Skills are preserved unless `--refresh`. There is no `/orasqill` slash command.
 
+### Persistent cross-project integration (opt-in)
+
+After `npm link`, run `orasqill install-commands --global --dry-run` to preview, then `orasqill install-commands --global` and restart your agents. This adds a managed instruction block to the default Codex and Claude Code user instructions, plus Gemini CLI instructions (Antigravity compatibility is unverified). Existing instructions outside the block are preserved. Agents are instructed to initialize Git projects as needed, not reinstall the CLI. Non-Git directories use workflow principles only. Keep the linked checkout available. Custom agent home paths and global model configuration are not supported by this change.
+
 ### Commands
 
 Use slash commands in your agent chat; run `oranit` **only to initialize** a workspace. Run every other terminal command with `orasqill`.
