@@ -33,6 +33,7 @@ test('CLI contract exposes init-only oranit and all utilities through orasqill',
   assert.throws(()=>parseCommand(['--configure']),/UNKNOWN_COMMAND/);
   assert.throws(()=>parseCommand(['oranit','--configure']),/INIT_ONLY/);
   assert.equal(parseCommand(['deps','list']).tool,'external-skills.mjs');
+  assert.equal(parseCommand(['skills','audit']).tool,'skills-audit.mjs');
   assert.equal(parseCommand(['plan','report','task']).tool,'plan-ledger.mjs');
   assert.equal(parseCommand(['models','resolve','codex']).tool,'model-config.mjs');
   assert.throws(()=>parseCommand(['oranit']),/INIT_ONLY/);

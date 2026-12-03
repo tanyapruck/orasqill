@@ -4,6 +4,8 @@ description: >
   Interactive, user-invoked AI model mapping configuration interview for Orasqill.
   Use when the user calls $configure-models (Codex) or /configure-models (Claude Code)
   to select Claude-led, OpenAI-led or Other Model/custom roles, runtime/provider/model IDs, effort and reviewer rules.
+disable-model-invocation: true
+user-invocable: true
 ---
 
 # Configure Models — interactive routing interview
