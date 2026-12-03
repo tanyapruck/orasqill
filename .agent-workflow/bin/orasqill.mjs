@@ -26,6 +26,7 @@ const usage=`Orasqill commands:
   orasqill skills audit [--agent all|antigravity|agy|claude|codex] [--workspace <dir>] [--budget <tokens>] [--format json|table]
   orasqill models preview|resolve|validate ...
   orasqill deps list|check-updates|verify-file|verify-reference ...
+  orasqill plan active                    Check for one valid unfinished shared plan (read only)
   orasqill plan|handoff|delegate|schedule <helper-arguments>
   orasqill help
 
