@@ -5,7 +5,7 @@ import path from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync,execFileSync} from 'node:child_process';
-import {installUserCommands} from '../bin/user-commands.mjs';
+import {installUserCommands,installGlobal} from '../bin/user-commands.mjs';
 const repo=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const bin=path.join(repo,'.agent-workflow/bin');
 function temp(t){const dir=mkdtempSync(path.join(tmpdir(),'orasqill-regression-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));return dir;}
@@ -84,3 +84,42 @@ test('user-level command installation preserves existing content and never insta
   assert.equal(refreshed.actions.find(x=>x.file==='.agents/skills/oranit/SKILL.md').operation,'update');
   assert.notEqual(readFileSync(custom,'utf8'),'Custom user content\n');
 });
+
+test('global integration installs idempotent managed blocks for Codex, Claude Code, and Antigravity/Gemini',t=>{
+  const home=tempDirWithPreexisting(t);
+  const preview=installGlobal({home,dryRun:true});
+  assert.equal(preview.dryRun,true);
+  assert.deepEqual(preview.actions.map(a=>a.file),['.codex/AGENTS.md','.claude/CLAUDE.md','.gemini/GEMINI.md']);
+  assert.equal(preview.actions.find(a=>a.file==='.gemini/GEMINI.md').operation,'update');
+  assert.equal(preview.actions.find(a=>a.file==='.codex/AGENTS.md').operation,'install');
+  assert.equal(existsSync(path.join(home,'.codex/AGENTS.md')),false);
+
+  const first=installGlobal({home});
+  assert.match(first.note,/Antigravity/);
+  const gemini=readFileSync(path.join(home,'.gemini/GEMINI.md'),'utf8');
+  assert.match(gemini,/^# Existing User Rule/);
+  assert.match(gemini,/<!-- ORASQILL GLOBAL BEGIN -->/);
+  assert.match(gemini,/<!-- ORASQILL GLOBAL END -->/);
+
+  const second=installGlobal({home});
+  assert.ok(second.actions.every(a=>a.operation==='unchanged'));
+
+  // Malformed managed block must fail closed
+  const broken=temp(t);
+  mkdirSync(path.join(broken,'.gemini'),{recursive:true});
+  writeFileSync(path.join(broken,'.gemini/GEMINI.md'),'<!-- ORASQILL GLOBAL BEGIN -->\nno closing marker\n');
+  assert.throws(()=>installGlobal({home:broken}),/INVALID_MANAGED_BLOCK/);
+
+  // CLI --global --home support
+  const cliHome=temp(t);
+  const cliRun=spawnSync(process.execPath,[path.join(bin,'orasqill.mjs'),'install-commands','--global','--home',cliHome],{encoding:'utf8'});
+  assert.equal(cliRun.status,0,cliRun.stderr);
+  assert.ok(existsSync(path.join(cliHome,'.gemini/GEMINI.md')));
+});
+
+function tempDirWithPreexisting(t){
+  const home=temp(t);
+  mkdirSync(path.join(home,'.gemini'),{recursive:true});
+  writeFileSync(path.join(home,'.gemini/GEMINI.md'),'# Existing User Rule\nKeep concise.\n');
+  return home;
+}

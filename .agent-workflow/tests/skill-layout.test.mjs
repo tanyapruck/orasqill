@@ -192,6 +192,8 @@ test('configure-models is a real, explicit slash Skill with a portable Codex ent
   const entry=read('AGENTS.md');
   const setup=read('.agents/skills/agent-workflow-orchestrator/references/setup-routing.md');
   assert.match(core,/^---\nname: configure-models/m);
+  assert.match(core,/disable-model-invocation: true/);
+  assert.match(core,/user-invocable: true/);
   assert.match(shim,/^---\nname: configure-models/m);
   assert.match(shim,/disable-model-invocation: true/);
   assert.match(shim,/user-invocable: true/);

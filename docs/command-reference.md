@@ -30,6 +30,8 @@ To make user-invoked `/oranit` and `/configure-models` (Claude Code), or `$orani
 | `orasqill install-commands` | Install user-level Claude/Codex invokable Skills; existing different files remain unchanged |
 | `orasqill install-commands --dry-run` | Preview without changing user files |
 | `orasqill install-commands --refresh` | Explicitly update existing installed user Skills |
+| `orasqill install-commands --global [--dry-run] [--home <dir>]` | Install or update managed global instruction blocks in `.codex/AGENTS.md`, `.claude/CLAUDE.md`, and `.gemini/GEMINI.md` (verified for Antigravity App/`agy` CLI/IDE and Gemini CLI) |
+| `orasqill skills audit [--agent all\|antigravity\|agy\|claude\|codex] [--budget <tokens>] [--format json\|table]` | Read-only context-weight audit recommending which skills or plugin bundles to disable |
 | `orasqill configure` | Interactive mapping interview with preview, explicit approval and per-agent write |
 | `orasqill --help` | List supported commands |
 | `orasqill status` | Check whether the index matches current source |
@@ -147,13 +149,15 @@ git check-ignore .agent-workflow/state/install-check/plan.json
 # must exit 0: the future local plan file is ignored
 ```
 
-Inspect external Skill references:
+Inspect external Skill references and audit installed Skill context weight (read-only):
 
 ```sh
 orasqill deps list
 orasqill deps check-updates --source matt
 orasqill deps verify-file karpathy-guidelines /path/to/original/SKILL.md
 orasqill deps verify-reference writing-for-agents skills/productivity/writing-for-agents/SKILL-MECHANICS.md /path/to/original/SKILL-MECHANICS.md
+orasqill skills audit --agent all --format table
+orasqill skills audit --agent agy --budget 4000 --format json
 ```
 
 From the **Orasqill source checkout** (not a minimal destination install), run:

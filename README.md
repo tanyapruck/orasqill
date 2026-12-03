@@ -58,11 +58,11 @@ oranit
 orasqill status
 ```
 
-`oranit` **only initializes** project Skills, the index, and separate model routes without overwriting settings. All other terminal commands use `orasqill`. Optional `install-commands` exposes `/oranit` and `/configure-models` (Claude Code), or `$oranit` and `$configure-models` (Codex), at user level. **Restart the agent session** afterwards. It never installs the orchestrator or Delegate Tree globally; modified user Skills are preserved unless `--refresh`. There is no `/orasqill` slash command.
+`oranit` **only initializes** project Skills, index, and model routes without overwriting settings; all other commands use `orasqill`. `install-commands` installs user-invoked `oranit`/`configure-models` (`disable-model-invocation: true`, never the global orchestrator; preserves edits unless `--refresh`), and `--global` adds managed rules to `.codex/AGENTS.md`, `.claude/CLAUDE.md`, and `.gemini/GEMINI.md` (verified for Antigravity/Gemini CLI). Restart Codex/Claude sessions after changes; Antigravity reloads on the next turn.
 
 ### Commands
 
-Use slash commands in your agent chat; run `oranit` **only to initialize** a workspace. Run every other terminal command with `orasqill`.
+Use slash commands in chat; run `oranit` **only to initialize** and `orasqill` for utilities.
 
 | Task | Claude Code | Codex |
 |---|---|---|
@@ -72,20 +72,15 @@ Use slash commands in your agent chat; run `oranit` **only to initialize** a wor
 
 | Terminal command | What it does |
 |---|---|
-| `oranit` | Initialize shared project state and the two default agent routes |
-| `oranit --profile claude-led` | Create only the missing Claude Code route |
-| `oranit --profile openai-led` | Create only the missing Codex route |
-| `oranit --profile other` | Add an optional, empty Other Model route |
+| `oranit [--profile claude-led\|openai-led\|other]` | Initialize shared state and default (or selected) agent routes |
 | `orasqill status` / `orasqill refresh` | Check or rebuild the code index |
 | `orasqill locate "keyword"` | Find candidate files and symbols |
-| `orasqill install-commands [--dry-run] [--refresh]` | Preview, install, or explicitly refresh user-invoked commands (never the global orchestrator) |
-| `orasqill configure` | Interactively edit an agent's model mapping with a separate approval step |
+| `orasqill install-commands [--dry-run] [--refresh] [--global]` | Install user commands or managed global rules (incl. Antigravity) |
+| `orasqill skills audit [--agent all\|agy\|claude\|codex] [--format table]` | Read-only context-weight audit ranking skills/plugins to disable |
+| `orasqill configure` | Edit an agent's model mapping with preview and approval |
 | `orasqill models resolve other` | Preview Other Model routing without launching a model |
-| `orasqill deps list` | List third-party Skill dependencies and their status |
-| `orasqill deps check-updates` | Check upstream Skill changes; does not install anything |
-| `orasqill plan ...` / `orasqill handoff ...` | Record locked plans and handoffs in the **current initialized Git project**, not the Orasqill CLI checkout |
-
-Linked `orasqill plan` / `handoff` save state in the current initialized Git project, never the Orasqill checkout.
+| `orasqill deps list` / `orasqill deps check-updates` | List third-party Skill dependencies or check upstream changes |
+| `orasqill plan ...` / `orasqill handoff ...` | Record locked plans/handoffs in the **current initialized Git project**, never the Orasqill checkout |
 
 See the [Command Reference](docs/command-reference.md) for all advanced commands.
 
