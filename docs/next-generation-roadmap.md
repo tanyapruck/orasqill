@@ -50,3 +50,19 @@ These are first implementations across all phases, not full production acceptanc
 ## Context contract
 
 Use compact metadata and stable references; load only relevant canonical sections and selected skills. Preserve all required decisions, scope exclusions, pending approvals, blockers and acceptance; do not treat estimated token budgets as permission to drop them. Use deterministic computation for indexes, hashes, status and reports; language-model translation or semantic reasoning only when necessary. Measure actual provider tokens separately where available; compare full workflows rather than promising a savings percentage from character counts.
+
+## Reliability follow-up (owner-approved direction; not a completed implementation)
+
+The Skill now documents current-command/manual fallbacks in `references/session-reliability.md`. Track implementation in #27, after independent review and compatibility validation of the integration preview. Do not implement duplicate registries or force these optional helpers into every task.
+
+| Priority | Core follow-up | Acceptance |
+| --- | --- | --- |
+| P0 | Unified read-only session entry (`begin`) | Resolve actual project/shared roots and capability availability; show blockers/ambiguous task selection; bounded output; no writes or authority escalation |
+| P0 | Nested workspace awareness | Shared CLI/skills/decisions mapped explicitly, project-local task state, no wrong-root references or duplicate canon; fixture with nested Git project |
+| P0 | Legacy diagnostics and repair preview | Per-record reason, version/identity checks; read-only minimal diff; apply only with authorization, verified backup and rollback; never fabricate evidence |
+| P1 | Sync conflict detection | Detect divergent siblings and logical-ID revisions, retain variants; no timestamp winner or inferred cloud cause; isolate affected tasks |
+| P1 | Learning/lesson lookup | Reuse findings/decisions; scoped, evidence-linked proposed/verified/superseded lessons; bounded retrieval and no self-authorizing instructions |
+| P1 | Context cache/delta | Fingerprint invalidation; only delta with known receiver baseline; full compact recovery for new agents; retain mandatory constraints; actual workflow cost benchmark |
+| P1 | Change impact hints | Trace changed paths to actual references/contracts/tests; flag uncertainty, dynamic edges and partial coverage; preserve high-risk review |
+
+Non-goals: background service, automatic model calls, implicit skill installation, distributed lock claims, automatic repair/deletion, private project data in public fixtures. These are follow-up requirements; no new command is available merely because the Skill describes it.
