@@ -82,3 +82,11 @@ The five practices in `references/session-reliability.md` (section 8) are option
 | Behavioral Benchmark | Existing regression fixtures and optional provider measurements | Compare task success, judgment and context overhead without ranking or restricting models |
 
 These guidelines are documented now; any automated helper remains a future, optional enhancement and must show a practical benefit before implementation. Model reasoning strategy, depth, tool choice, exploration and iteration remain flexible within authorized scope. Existing approval, safety, plan and acceptance gates remain unchanged. Do not load additional references solely to satisfy these recommendations. Do not grow the always-read SKILL.md for this follow-up.
+
+### Native compatibility and finish-first exploration
+
+The five additional advisory practices in section 9 of `references/session-reliability.md` complement native agent capabilities, scale planning to risk, preserve scoped exploration, prioritize outcomes and encourage proposed improvements without self-modification. They add no execution gate or compulsory tool call.
+
+Owner clarification: finish the approved scope first. Record newly discovered out-of-plan work as a Finding; defer nonessential work and list it in Final Acceptance for a separately authorized follow-up. Only indispensable work may enter the current plan after explicit approval and an amendment using the existing Findings workflow. Exploration is freedom of method within authorized boundaries, not permission to expand implementation scope or automatically start deferred work.
+
+Prefer real-task evaluation and stabilization before further feature expansion. No extra CLI subsystem or always-read Skill growth is required by this guidance.
