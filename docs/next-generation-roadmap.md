@@ -66,3 +66,19 @@ The Skill now documents current-command/manual fallbacks in `references/session-
 | P1 | Change impact hints | Trace changed paths to actual references/contracts/tests; flag uncertainty, dynamic edges and partial coverage; preserve high-risk review |
 
 Non-goals: background service, automatic model calls, implicit skill installation, distributed lock claims, automatic repair/deletion, private project data in public fixtures. These are follow-up requirements; no new command is available merely because the Skill describes it.
+
+## Advisory model-autonomy follow-up
+
+Owner direction: the owner chooses the executing agent. A dedicated Capability Registry or model-eligibility scoring system is out of scope. Preserve the existing runtime readiness checks only where required for actual tools, authorization or safety.
+
+The five practices in `references/session-reliability.md` (section 8) are optional guidance, not per-task gates:
+
+| Advisory practice | Reuse | Intended outcome |
+| --- | --- | --- |
+| Context Waste Detection | Skills audit, index and compact projections | Surface potential redundancy or staleness; no automatic pruning |
+| Dependency-aware Planning | Existing plan and scheduler | Optional prerequisite/parallelism hints; no forced DAG or dispatch |
+| Contract Awareness | Existing specifications, decisions, impact checks and tests | Locate affected consumers without a duplicate mandatory registry |
+| Repeated Failure Awareness | Existing test evidence and fingerprints | Suggest a different hypothesis when useful; no fixed retry cap or forced stop |
+| Behavioral Benchmark | Existing regression fixtures and optional provider measurements | Compare task success, judgment and context overhead without ranking or restricting models |
+
+These guidelines are documented now; any automated helper remains a future, optional enhancement and must show a practical benefit before implementation. Model reasoning strategy, depth, tool choice, exploration and iteration remain flexible within authorized scope. Existing approval, safety, plan and acceptance gates remain unchanged. Do not load additional references solely to satisfy these recommendations. Do not grow the always-read SKILL.md for this follow-up.
