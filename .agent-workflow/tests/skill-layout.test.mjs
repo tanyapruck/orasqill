@@ -7,7 +7,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const read=name=>readFileSync(path.join(root,name),'utf8').replace(/\r\n/g,'\n');
 const skill=read('.agents/skills/agent-workflow-orchestrator/SKILL.md');
 const guide=read('README.md');
-const names=['plan-execution.md','role-assignment.md','setup-routing.md','delegation.md','review-validation.md','manual-handoff.md','token-budget.md','DEPENDENCIES.md','planning-interview.md','index-navigation.md'];
+const names=['plan-execution.md','role-assignment.md','setup-routing.md','delegation.md','review-validation.md','manual-handoff.md','token-budget.md','DEPENDENCIES.md','planning-interview.md','index-navigation.md','next-generation.md','session-reliability.md','workflow-contract.md'];
 for(const name of names) test(`optional reference is discoverable: ${name}`,()=>{
   assert.match(skill,new RegExp(`references/${name.replaceAll('.','\\.')}`));
   const file=path.join(root,'.agents/skills/agent-workflow-orchestrator/references',name);
@@ -118,7 +118,7 @@ test('frontmatter describes orchestration triggers instead of listing vendor int
 });
 
 test('core is progressively disclosed but never hides plan, approval or high-risk gates',()=>{
-  assert.ok(skill.length<8500,'always-read SKILL.md should remain below 8.5KB');
+  assert.ok(skill.length<=4200,'always-read SKILL.md must remain within 4.2k characters');
   for(const phase of ['PLAN first','CHECKPOINT before changes','EXECUTE only the next authorized step','VALIDATE the integrated result','CLOSE honestly']) {
     assert.ok(skill.includes(phase),`missing lifecycle phase ${phase}`);
   }
@@ -284,4 +284,14 @@ test('public clone instructions use the current GitHub owner',()=>{
     assert.match(doc,/github\.com\/tanyapruck\/orasqill\.git/);
   }
   assert.equal((reference.match(/github\.com\/tanyapruck\/orasqill\.git/g)||[]).length,2);
+});
+
+test('compressed skill retains expanded contract and mandatory runtime gates',()=>{
+  const expanded=read('.agents/skills/agent-workflow-orchestrator/references/workflow-contract.md');
+  for(const phrase of ['Complete when:','explicit user approval','HIGH_RISK','independent review','karpathy-guidelines','SETUP_REQUIRED','Final Acceptance','approval-required']){
+    assert.ok(skill.includes(phrase),phrase);assert.ok(expanded.includes(phrase),phrase);
+  }
+  assert.equal((expanded.match(/Complete when:/g)||[]).length,5);
+  assert.ok(expanded.includes('An `--approvalref` is an audit label, not proof of approval'));
+  assert.ok(expanded.includes('direct manual-handoff finish cannot bypass the locked plan'));
 });
