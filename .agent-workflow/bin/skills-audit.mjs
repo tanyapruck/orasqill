@@ -6,6 +6,7 @@
  */
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import os from 'node:os';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 import { isDirectRun } from './cli-entry.mjs';
 
@@ -129,7 +130,8 @@ function readSkillDir(dir, meta) {
       continue;
     }
     if (!fileStat.isFile()) continue;
-    const raw = readFileSync(skillFile, 'utf8');
+    const bytes = readFileSync(skillFile);
+    const raw = bytes.toString('utf8');
     const fm = parseFrontmatter(raw);
     const name = fm.name || entry;
     const active = meta.active !== false;
@@ -139,6 +141,7 @@ function readSkillDir(dir, meta) {
       : 0;
     skills.push({
       name,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
       dirName: entry,
       path: skillFile,
       scope: meta.scope,
@@ -506,6 +509,7 @@ export function auditSkills({
   workspace = null,
   agent = 'all',
   budgetTokens = DEFAULT_SKILL_BUDGET_TOKENS,
+  includeInventory = false,
 } = {}) {
   if (!VALID_AGENTS.has(agent)) throw Error('INVALID_AGENT: use all|antigravity|agy|claude|codex');
   if (!Number.isInteger(budgetTokens) || budgetTokens < 100) throw Error('INVALID_BUDGET: integer >= 100 required');
@@ -571,6 +575,7 @@ export function auditSkills({
       }
       agents.codex = buildAgentAudit('codex', skills, clutterDirs, budgetTokens);
     }
+    if (includeInventory) agents[name].inventory = skills.map(({name,sha256,description,path,scope,active,modelInvocable})=>({name,sha256,description,path,scope,active,modelInvocable}));
   }
 
   return {

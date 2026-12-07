@@ -242,3 +242,18 @@ Merge these lines into the destination project's `.gitignore` (keep any existing
 .agent-workflow/index/
 ```
 
+## Compact knowledge projections (first increment)
+
+Read-only, local JSON; no model invocation or file changes. Use `--workspace <dir>` to select the initialized workspace for board/context, or let those commands find the nearest initialized ancestor. For catalog, omit `--workspace` to audit installed user skills only, or supply it to include the selected workspace's skills. Optional `--home <dir>` supports isolated fixtures. Metadata and reported checkpoint fields are untrusted hints, not authorization or proof of skill readiness. Do not export private task data by default.
+
+```bash
+orasqill knowledge catalog --workspace . --query "unity" --limit 10
+orasqill knowledge board --status active --limit 20
+orasqill knowledge context task-id --budget 3000
+```
+
+- Catalog: exact SKILL.md SHA-256, same-name/byte grouping, conflicts, per-agent locations, compact descriptions. Includes inactive and user-only skills as labeled. `--agent all|agy|claude|codex`, `--query`, `--limit 1..50`, `--offset`. No automatic selection, installation or disabling. Existing `skills audit` retains its original output.
+- Board: paginated task status, next step, blockers and pending approvals; invalid records are visible. Supports `--status`, `--limit`, `--offset`. This does not change the existing resume command or mark tasks complete.
+- Context: explicitly select a task ID, retain scope, next step, blockers, approval-required findings and recorded acceptance statuses. Includes pointers to canonical sources. `--budget 100..10000` is an approximate UTF-8-byte/4 token budget; insufficient budget blocks rather than dropping constraints. Verify the actual plan, branch, writer, skills and current evidence before editing.
+
+See [next-generation roadmap](next-generation-roadmap.md) for the phased upgrade, remaining work and non-goals.

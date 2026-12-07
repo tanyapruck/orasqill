@@ -12,6 +12,7 @@ const binDir=path.dirname(fileURLToPath(import.meta.url));
 const commands=Object.freeze({
   deps:'external-skills.mjs',
   skills:'skills-audit.mjs',
+  knowledge:'knowledge.mjs',
   models:'model-config.mjs',
   plan:'plan-ledger.mjs',
   handoff:'manual-handoff.mjs',
@@ -24,6 +25,7 @@ const usage=`Orasqill commands:
   orasqill configure [--agent claude-code|codex|other] [--workspace <dir>]
   orasqill install-commands [--dry-run] [--refresh] [--global] [--home <dir>]
   orasqill skills audit [--agent all|antigravity|agy|claude|codex] [--workspace <dir>] [--budget <tokens>] [--format json|table]
+  orasqill knowledge catalog|board|context ...
   orasqill models preview|resolve|validate ...
   orasqill deps list|check-updates|verify-file|verify-reference ...
   orasqill plan|handoff|delegate|schedule <helper-arguments>

@@ -40,3 +40,5 @@ Tests: `node --test .agent-workflow/tests/*.test.mjs`.
 - `orasqill deps check-updates [--source matt|ponytail|karpathy]` — read-only GitHub commit/tree lookup, with per-Skill and tracked reference-file `unchanged`, `changed` or `missing_upstream`; API errors return `unknown`. No downloading, installing, vendoring, source edits or automatic lockfile bump.
 
 External skills are third-party-owned; use `.agents/skills/agent-workflow-orchestrator/references/DEPENDENCIES.md` and `.agent-workflow/external-skills.lock.json` rather than inlining their instructions into the canonical Orchestrator.
+
+- `orasqill knowledge catalog|board|context` — read-only compact skill metadata, paginated task board, or explicit task context with approximate budget; see `docs/command-reference.md`. No changes to resume/permissions.
