@@ -303,7 +303,7 @@ test('non-Git active guard is read-only and rejects incomplete checkpoints',t=>{
   const before=readFileSync(path.join(dir,'handoff.md'),'utf8');
   assert.equal(call('active'),path.join(dir,'plan.md'));
   assert.equal(readFileSync(path.join(dir,'handoff.md'),'utf8'),before);
-  assert.throws(()=>call('active','one'),/Usage: plan active/);
+  assert.equal(call('active','one'),path.join(dir,'plan.md'));
   unlinkSync(path.join(dir,'handoff.md'));
   assert.throws(()=>call('active'),/ENOENT|unsafe state file/);
   handoff(['export','one'],repo);

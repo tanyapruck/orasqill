@@ -5,6 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_REPO, projectRepo, ID, options, one, gitFacts, taskDir, readJSON, assertSafeFile, saveJSON, atomic, clean, bullets } from './common.mjs';
 
+import {withStateLock,requireLease} from './state-control.mjs';
+import {requireBoundEvidence} from './evidence.mjs';
 const START = ['--goal','--accept','--allowed','--forbidden','--risk','--next','--owner'];
 const FIELDS = {'--done':'done','--next':'next','--check':'checks','--blocker':'blockers','--note':'notes'};
 
@@ -75,6 +77,7 @@ function finishGuard(repo,id,state) {
   if (facts.git_backed!==(plan.git_backed??Boolean(plan.startBranch))) throw Error('WORKSPACE_IDENTITY_CHANGED: Git availability differs from locked plan');
   if (facts.git_backed && facts.branch!==plan.startBranch) throw Error('BRANCH_MISMATCH: locked plan belongs to a different branch');
   assertPlanCompletion(plan,{requireFinalized:true,risk:state.risk,owner:state.owner});
+  requireBoundEvidence(repo,id,plan,state);
   const report=path.join(taskDir(repo,id),'final-report.md');
   if (!assertSafeFile(report)) throw Error('FINAL_REPORT_REQUIRED: plan must have final acceptance report before manual finish');
 }
@@ -87,6 +90,15 @@ function exportTask(repo,id) {
   atomic(out,content);
   return out;
 }
+export function assertResumable(repo,id,{allowPaused=false}={}) {
+  const state=readJSON(path.join(taskDir(repo,id),'task.json'));
+  if(state.schemaVersion!==1||state.taskId!==id||path.resolve(state.repo)!==path.resolve(repo))throw Error('invalid task metadata');
+  if(state.status!=='active'&&!(allowPaused&&state.status==='paused'))throw Error('TASK_NOT_RESUMABLE: '+state.status);
+  const facts=gitFacts(repo);
+  if((state.git_backed??Boolean(state.startBranch))!==facts.git_backed)throw Error('WORKSPACE_IDENTITY_CHANGED');
+  if(facts.git_backed&&(!facts.branch||state.startBranch!==facts.branch))throw Error('BRANCH_MISMATCH');
+  return state;
+}
 export function findCurrentTask(repo=DEFAULT_REPO) {
   const facts=gitFacts(repo);
   if (facts.git_backed && !facts.branch) throw Error('DETACHED_HEAD: select named branch before resume');
@@ -94,7 +106,6 @@ export function findCurrentTask(repo=DEFAULT_REPO) {
   try {if (lstatSync(root).isSymbolicLink()) throw Error('unsafe state directory');} catch(e) {if(e.code==='ENOENT')throw Error('NO_HANDOFF');throw e;}
   const ids=[];
   const entries=readdirSync(root,{withFileTypes:true});
-  if(entries.length>250) throw Error('too many task directories');
   for(const item of entries){
     if(!item.isDirectory() || !ID.test(item.name)) continue;
     const dir=taskDir(repo,item.name);
@@ -107,19 +118,24 @@ export function findCurrentTask(repo=DEFAULT_REPO) {
       if(assertSafeFile(snapshot)) branch=readFileSync(snapshot,'utf8').match(/^- Branch at export: ([^\r\n]+)$/m)?.[1];
     }
     const taskGit=state.git_backed??Boolean(branch);
-    if(taskGit===facts.git_backed && (!facts.git_backed || branch===facts.branch) && state.status!=='finished') ids.push(item.name);
+    if(taskGit===facts.git_backed && (!facts.git_backed || branch===facts.branch) && state.status==='active') ids.push(item.name);
   }
   if(!ids.length) throw Error('NO_HANDOFF: no unfinished task on this branch');
   if(ids.length>1) throw Error(`AMBIGUOUS_HANDOFF: ${ids.join(', ')}`);
   return ids[0];
 }
 export function run(argv, repo=DEFAULT_REPO) {
+  return withStateLock(repo,()=>runLocked(argv,repo));
+}
+function runLocked(argv,repo) {
   const [action,id,...arguments_]=argv;
   if(action==='resume') {
-    if(argv.length!==1)throw Error('Usage: manual-handoff resume');
-    return exportTask(repo,findCurrentTask(repo));
+    if(arguments_.length)throw Error('Usage: manual-handoff resume [task-id]');
+    const selected=id??findCurrentTask(repo);
+    assertResumable(repo,selected);requireLease(repo,selected);
+    return exportTask(repo,selected);
   }
-  if(!['start','checkpoint','export','finish'].includes(action)||!ID.test(id??''))throw Error('Usage: manual-handoff start|checkpoint|export|finish <task-id>');
+  if(!['start','checkpoint','export','finish','pause','activate','cancel','supersede'].includes(action)||!ID.test(id??''))throw Error('Usage: manual-handoff start|checkpoint|export|finish <task-id>');
   const dir=taskDir(repo,id,action==='start');
   const stateFile=path.join(dir,'task.json');
   if(action==='start') {
@@ -135,12 +151,29 @@ export function run(argv, repo=DEFAULT_REPO) {
   }
   const state=readJSON(stateFile);
   if(state.taskId!==id||path.resolve(state.repo)!==path.resolve(repo))throw Error('task state mismatch');
+  if(['pause','activate','cancel','supersede'].includes(action)){
+    const opts=options(arguments_,['--reason','--approvalref','--replacement']);
+    const reason=one(opts,'--reason'),approvalRef=one(opts,'--approvalref');
+    const previous=assertResumable(repo,id,{allowPaused:true});requireLease(repo,id);
+    if(action==='pause'&&previous.status!=='active'||action==='activate'&&previous.status!=='paused')throw Error('INVALID_LIFECYCLE_TRANSITION');
+    let replacement;
+    if(action==='supersede'){
+      replacement=one(opts,'--replacement');
+      if(replacement===id)throw Error('INVALID_REPLACEMENT_TASK');
+      assertResumable(repo,replacement);
+    }else if(opts['--replacement'])throw Error('REPLACEMENT_ONLY_FOR_SUPERSEDE');
+    const status={pause:'paused',activate:'active',cancel:'cancelled',supersede:'superseded'}[action];
+    state.lifecycle=[...(state.lifecycle??[]),{from:state.status,to:status,reason,approvalRef,...(replacement?{replacement}:{}),at:new Date().toISOString()}];
+    state.status=status;state.updatedAt=new Date().toISOString();saveJSON(stateFile,state);
+    return exportTask(repo,id);
+  }
+  if(action!=='export'&&state.status!=='finished'){assertResumable(repo,id);requireLease(repo,id);}
   if(action==='finish') {
     if(arguments_.length)throw Error('finish takes no options');
     finishGuard(repo,id,state);
     if(state.status!=='finished'){state.status='finished';state.updatedAt=new Date().toISOString();saveJSON(stateFile,state);}
   } else if(action==='checkpoint') {
-    if(state.status==='finished')throw Error('already finished');
+    if(state.status!=='active')throw Error('TASK_NOT_ACTIVE');
     const opts=options(arguments_,Object.keys(FIELDS));
     if(!Object.keys(opts).length)throw Error('checkpoint requires progress');
     for(const [key,values] of Object.entries(opts)){

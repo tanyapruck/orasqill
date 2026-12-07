@@ -3,7 +3,10 @@ import os from 'node:os';
 import path from 'node:path';
 import {isDirectRun} from './cli-entry.mjs';
 import {auditSkills,estimateTokens} from './skills-audit.mjs';
-import {ID} from './common.mjs';
+import {ID,atomic} from './common.mjs';
+import {withStateLock} from './state-control.mjs';
+import {guardedPath,statMaybe} from './safe-paths.mjs';
+import {layout,readLayout,decisions} from './knowledge-layout.mjs';
 
 const MAX_STATE_BYTES=2*1024*1024;
 const MAX_PAGE=50;
@@ -91,6 +94,7 @@ function summary(id,task,plan){
 }
 export function taskBoard({workspace,limit=DEFAULT_PAGE,offset=0,status}={}){
   const root=workspaceRoot(workspace),state=path.join(root,'.agent-workflow','state');
+  const mapping=readLayout(root);
   const items=[],counts=Object.create(null);
   if(existsSync(state)){
     if(!safeDir(state))throw Error('UNSAFE_STATE_DIRECTORY');
@@ -107,12 +111,13 @@ export function taskBoard({workspace,limit=DEFAULT_PAGE,offset=0,status}={}){
   for(const row of items)counts[row.status??'unknown']=(counts[row.status??'unknown']??0)+1;
   const filtered=items.filter(row=>!status||row.status===status)
     .sort((a,b)=>String(b.updatedAt??'').localeCompare(String(a.updatedAt??''))||a.id.localeCompare(b.id));
-  return {kind:'task-board',readOnly:true,notice:'Reported local checkpoint state; not completion, approval or current evidence verification.',counts,decisionIndex:'docs/decisions/README.md',...page(filtered,limit,offset)};
+  return {kind:'task-board',readOnly:true,notice:'Reported local checkpoint state; not completion, approval or current evidence verification.',counts,decisionIndex:mapping.paths.decisions+'/README.md',...page(filtered,limit,offset)};
 }
 export function taskContext({workspace,id,budget=3000}={}){
   if(!Number.isSafeInteger(budget)||budget<100||budget>10000)throw Error('INVALID_BUDGET: 100-10000 estimated tokens');
   const root=workspaceRoot(workspace);
   const {task,plan}=loadTask(root,id);
+  const mapping=readLayout(root);
   const current=plan?.steps.find(s=>s.status==='pending')??null;
   const recorded=Object.create(null);
   for(const check of plan?.checks??[]){
@@ -125,7 +130,7 @@ export function taskContext({workspace,id,budget=3000}={}){
     currentStep:current,next:task.next,notes:task.notes,
     pendingFindings:plan?.findings.filter(f=>f.status==='approval-required')??[],
     acceptance:plan?.acceptance.map((criterion,i)=>({id:'A'+(i+1),criterion,recordedStatus:recorded['A'+(i+1)]??'missing'}))??task.acceptance,
-    refs:['AGENTS.md','docs/decisions/README.md','.agent-workflow/state/'+id+'/handoff.md',...(plan?['.agent-workflow/state/'+id+'/plan.md']:[])]};
+    refs:['AGENTS.md',mapping.paths.decisions+'/README.md','.agent-workflow/state/'+id+'/handoff.md',...(plan?['.agent-workflow/state/'+id+'/plan.md']:[])]};
   packet.tokenHeuristic='ceil(utf8_bytes/4), approximate only';
   // Count the returned packet including its own estimate. Never trim mandatory context.
   packet.estimatedTokens=0;
@@ -133,12 +138,71 @@ export function taskContext({workspace,id,budget=3000}={}){
   if(packet.estimatedTokens>budget)throw Error('CONTEXT_BUDGET_EXCEEDED: inspect the referenced task plan and handoff; request a larger budget, never omit constraints');
   return packet;
 }
-const USAGE='Usage: orasqill knowledge catalog [--agent all|agy|claude|codex] [--home dir] [--workspace dir] [--query text] [--limit n] [--offset n] | board [--workspace dir] [--status value] [--limit n] [--offset n] | context <task-id> [--workspace dir] [--budget n]';
+const USAGE='Usage: orasqill knowledge layout|decisions|report | catalog [--agent all|agy|claude|codex] [--home dir] [--workspace dir] [--query text] [--limit n] [--offset n] | board [--workspace dir] [--status value] [--limit n] [--offset n] | context <task-id> [--workspace dir] [--budget n]';
+export function reportProjection({workspace,audience='owner',language='en',limit=20,offset=0}={}){
+  if(!['owner','agent'].includes(audience)||!['en','th'].includes(language))throw Error('INVALID_REPORT_PROFILE');
+  const board=taskBoard({workspace,limit,offset});
+  const title=language==='th'?'สถานะงาน (ข้อมูลรายงาน ไม่ใช่ผลตรวจรับใหม่)':'Task status (reported, not new acceptance)';
+  const fields=audience==='agent'?board.rows:board.rows.map(({id,status,risk,nextStep,blockerCount,pendingApprovals})=>({id,status,risk,nextStep,blockerCount,pendingApprovals}));
+  return {kind:'report-projection',audience,language,title,counts:board.counts,decisionIndex:board.decisionIndex,total:board.total,nextOffset:board.nextOffset,rows:fields,notice:board.notice};
+}
+function markdownReport(report){
+  const th=report.language==='th',esc=v=>String(v??'—').replace(/[\r\n|<>]/g,' ');
+  const labels=th?['งาน','สถานะ','ความเสี่ยง','ขั้นถัดไป','ปัญหาค้าง','รออนุมัติ']:['Task','Status','Risk','Next step','Blockers','Pending approvals'];
+  const stateLabels=th?{active:'กำลังดำเนินงาน',paused:'พัก',finished:'ปิดตามรายงาน',cancelled:'ยกเลิก',superseded:'ถูกแทนที่',invalid:'ข้อมูลไม่ถูกต้อง',planned:'วางแผน'}:{};
+  const lines=['<!-- ORASQILL_GENERATED_REPORT_V1 -->','# '+report.title,'',th?'ข้อมูลจากสถานะงานที่บันทึกไว้ ไม่ใช่การรับรองผลทดสอบใหม่':'Derived from recorded task state, not new validation.','',
+    ...Object.entries(report.counts).map(([key,n])=>'- '+esc(stateLabels[key]??key)+': '+n),'',
+    '| '+labels.join(' | ')+' |','| '+labels.map(()=>'---').join(' | ')+' |',
+    ...report.rows.map(r=>'| '+[r.id,stateLabels[r.status]??r.status,r.risk,r.nextStep,r.blockerCount,r.pendingApprovals].map(esc).join(' | ')+' |'),
+    '',(th?'ดัชนีมติ: ':'Decision index: ')+esc(report.decisionIndex),
+    ...(report.nextOffset===null?[]:[(th?'ยังมีรายการถัดไป; offset: ':'More rows; offset: ')+report.nextOffset])];
+  return lines.join('\n')+'\n';
+}
+function reportCommand(opts){
+  const {format='json',write='no',...rest}=opts;
+  if(!['json','markdown'].includes(format)||!['yes','no'].includes(write))throw Error('INVALID_REPORT_OUTPUT');
+  const report=reportProjection(rest);
+  if(write==='no')return format==='markdown'?markdownReport(report):report;
+  if(format!=='markdown')throw Error('REPORT_WRITE_REQUIRES_MARKDOWN');
+  const root=workspaceRoot(rest.workspace),mapping=readLayout(root);
+  return withStateLock(root,()=>{
+    const rel=report.audience==='agent'?mapping.paths.docs+'/ORASQILL_BOARD.md':mapping.paths.admin+'/ORASQILL_STATUS.md';
+    const target=guardedPath(root,rel,{allowMissing:true});
+    const previous=statMaybe(target);
+    if(previous&&(previous.size>2*1024*1024||!readFileSync(target,'utf8').startsWith('<!-- ORASQILL_GENERATED_REPORT_V1 -->\n')))throw Error('REPORT_TARGET_NOT_OWNED');
+    guardedPath(root,rel,{mkdir:true,allowMissing:true});
+    atomic(target,markdownReport(reportProjection(rest)));
+    return {written:rel,notice:'Generated projection only. Never commit private task reports automatically.'};
+  });
+}
+export function benchmarkContext({workspace,id,budget=3000}={}){
+  const root=workspaceRoot(workspace),packet=taskContext({workspace:root,id,budget});
+  const dir=path.join(root,'.agent-workflow','state',id);
+  const files=['task.json','plan.json','plan.md','handoff.md'];
+  let bytes=0,readable=0;
+  for(const name of files){
+    const st=statMaybe(path.join(dir,name));
+    if(st){if(!st.isFile()||st.isSymbolicLink())throw Error('UNSAFE_BENCHMARK_INPUT');bytes+=st.size;readable++;}
+  }
+  return {kind:'context-benchmark',taskId:id,rawCheckpointFiles:readable,rawCheckpointBytes:bytes,rawCheckpointTokensEstimate:estimateTokens(bytes),compactPacketBytes:Buffer.byteLength(JSON.stringify(packet)+'\n','utf8'),compactPacketTokensEstimate:packet.estimatedTokens,notice:'UTF-8 bytes/4 comparison of existing checkpoint files versus a compact projection; not actual provider usage or proof that raw files would all be loaded.'};
+}
+function routeContext({workspace,id,query,agent='all',home,budget=3000}={}){
+  if(typeof query!=='string'||!query.trim())throw Error('EXPLICIT_DOMAIN_QUERY_REQUIRED');
+  const root=workspaceRoot(workspace);
+  const task=taskContext({workspace:root,id,budget});
+  const mapping=readLayout(root);
+  const refs=[...task.refs,mapping.paths.docs+'/README.md',mapping.paths.handoffs+'/README.md'];
+  const skills=skillCatalog({workspace:root,home,agent,query,limit:5});
+  const decisionHints=decisions(root,{query,limit:10});
+  const packet={kind:'knowledge-route',task,refs:[...new Set(refs)],skillHints:skills.rows,moreSkills:skills.nextOffset!==null,decisionHints:decisionHints.rows,moreDecisionHints:decisionHints.nextOffset!==null,notice:'Hints only; load matching Accepted decisions and required upstream skills in actual runtime. No automatic selection, approval or execution.'};
+  if(estimateTokens(Buffer.byteLength(JSON.stringify(packet)+'\n','utf8'))>budget)throw Error('CONTEXT_BUDGET_EXCEEDED: use task context and inspect hints separately');
+  return packet;
+}
 export function runKnowledge(argv){
   const [action,...rest]=argv;
-  if(!['catalog','board','context'].includes(action))throw Error(USAGE);
-  const args=[...rest],id=action==='context'?args.shift():undefined;
-  const names=action==='catalog'?['workspace','home','agent','query','limit','offset']:action==='board'?['workspace','status','limit','offset']:['workspace','budget'];
+  if(!['catalog','board','context','layout','decisions','report','benchmark','route'].includes(action))throw Error(USAGE);
+  const args=[...rest],id=['context','benchmark','route'].includes(action)?args.shift():undefined;
+  const names=action==='catalog'?['workspace','home','agent','query','limit','offset']:action==='board'?['workspace','status','limit','offset']:['context','benchmark'].includes(action)?['workspace','budget']:action==='route'?['workspace','query','agent','home','budget']:action==='layout'?['workspace','apply','docs','admin','decisions','handoffs','questions','discussion']:action==='decisions'?['workspace','query','limit','offset']:['workspace','audience','language','limit','offset','format','write'];
   if(args.length%2)throw Error(USAGE);
   const opts={};
   for(let i=0;i<args.length;i+=2){
@@ -148,9 +212,19 @@ export function runKnowledge(argv){
   }
   if(action==='catalog')return skillCatalog(opts);
   if(action==='board')return taskBoard(opts);
-  return taskContext({...opts,id});
+  if(action==='context')return taskContext({...opts,id});
+  if(action==='benchmark')return benchmarkContext({...opts,id});
+  if(action==='route')return routeContext({...opts,id});
+  const root=workspaceRoot(opts.workspace);
+  if(action==='layout'){
+    const {workspace,apply='no',...overrides}=opts;
+    if(!['yes','no'].includes(apply))throw Error('APPLY_MUST_BE_yes_or_no');
+    return apply==='yes'?withStateLock(root,()=>layout(root,{apply:true,overrides})):layout(root,{overrides});
+  }
+  if(action==='decisions')return decisions(root,opts);
+  return reportCommand(opts);
 }
 if(isDirectRun(import.meta.url)){
-  try{console.log(JSON.stringify(runKnowledge(process.argv.slice(2))));}
+  try{const result=runKnowledge(process.argv.slice(2));console.log(typeof result==='string'?result:JSON.stringify(result));}
   catch(e){console.error('KNOWLEDGE BLOCKED: '+e.message);process.exitCode=2;}
 }

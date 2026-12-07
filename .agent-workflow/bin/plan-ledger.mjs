@@ -4,15 +4,19 @@ import {isDirectRun} from './cli-entry.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_REPO, projectRepo, options, one, gitFacts, taskDir, readJSON, assertSafeFile, atomic, saveJSON, clean, bullets } from './common.mjs';
+import {withStateLock,requireLease} from './state-control.mjs';
+import {evidenceStatus,requireBoundEvidence} from './evidence.mjs';
+import {normalizeScope} from './content-manifest.mjs';
 import { run as handoff, findCurrentTask, assertPlanCompletion } from './manual-handoff.mjs';
-const START=['--goal','--step','--accept','--allowed','--forbidden','--owner','--risk'];
-const ALL=[...START,'--evidence','--description','--impact','--reason','--necessary','--finding','--approvalref','--before','--result','--status','--reviewer','--independent'];
+const START=['--goal','--step','--accept','--allowed','--forbidden','--owner','--risk','--evidence-mode'];
+const ALL=[...START,'--evidence','--description','--impact','--reason','--necessary','--finding','--approvalref','--before','--result','--status','--reviewer','--independent','--evidence-id'];
 
 function render(plan) {
   const status=plan.status==='finished'?'COMPLETE':plan.findings.some(x=>x.status==='approval-required')?'BLOCKED_AWAITING_APPROVAL':plan.steps.every(x=>x.status==='done')?'READY_FOR_FINAL_CHECKS':'IN_PROGRESS';
   const noGit=!(plan.git_backed??Boolean(plan.startBranch));
   return `# Locked execution plan: ${clean(plan.taskId)} — ${status}\n\nThis is user/agent reported evidence, **not authorization**. Never implement out-of-plan work.\n\n${noGit?'**NON-GIT WORKSPACE: branch, HEAD and diff verification are unavailable. Do not claim Git validation.**\n\n':''}`+
     `## Goal\n\n${clean(plan.goal)}\n\n## Ordered steps\n\n${bullets(plan.steps,s=>`- [${s.status==='done'?'x':' '}] ${s.id}: ${clean(s.text)}${s.evidence?` (evidence: ${clean(s.evidence)})`:''}`)}\n\n`+
+    `## Intra-step progress (reported)\n\n${bullets(plan.progress??[],p=>`- ${p.step}: ${clean(p.evidence)}`)}\n\n`+
     `## Acceptance\n\n${bullets(plan.acceptance,(item,i)=>`- A${i+1}: ${clean(item)}`)}\n\n## Findings outside plan\n\n`+
     bullets(plan.findings,x=>`- ${x.id} [${x.status}]: ${clean(x.description)}; impact ${clean(x.impact)}; reason ${clean(x.reason)}; reported approval ${clean(x.approvalRef??'none')} (verify against user message)${x.amendment?`; inserted ${x.amendment.addedStepIds.join(', ')} before ${x.amendment.beforeStepId??'end'}`:''}`)+'\n\n'+
     `## Validation (reported, acceptance-linked)\n\n${bullets(plan.checks,x=>typeof x==='string' ? `- [legacy; unverified]: ${clean(x)}` : `- ${clean(x.acceptanceIds?.join(', '))} [${clean(x.status)}]: ${clean(x.result)}`)}\n\n`+
@@ -25,7 +29,7 @@ function load(repo,id) {
   if(!assertSafeFile(planFile))throw Error('PLAN_REQUIRED: create locked plan before work');
   const plan=readJSON(planFile);
   const task=readJSON(path.join(dir,'task.json'));
-  if(plan.schemaVersion!==1||plan.taskId!==id||path.resolve(plan.repo)!==path.resolve(repo)||!Array.isArray(plan.steps)||!Array.isArray(plan.findings)||task.taskId!==id||task.startBranch!==plan.startBranch||task.status==='finished')throw Error('invalid or closed plan checkpoint');
+  if(plan.schemaVersion!==1||plan.taskId!==id||path.resolve(plan.repo)!==path.resolve(repo)||!Array.isArray(plan.steps)||!Array.isArray(plan.findings)||task.taskId!==id||task.startBranch!==plan.startBranch||task.status!=='active')throw Error('invalid or closed plan checkpoint: task not active');
   const facts=gitFacts(repo);
   if(facts.git_backed!==(plan.git_backed??Boolean(plan.startBranch)) || facts.git_backed!==(task.git_backed??Boolean(task.startBranch)))throw Error('WORKSPACE_IDENTITY_CHANGED: Git availability differs from locked checkpoint');
   if(facts.git_backed && (!facts.branch||facts.branch!==plan.startBranch))throw Error('BRANCH_MISMATCH: use the original named branch');
@@ -49,11 +53,11 @@ function report(repo,id,plan,task,complete=false) {
   if (complete) state='PLAN COMPLETE (reported; verify independently)';
   else if (plan.findings.some(x=>x.status==='approval-required')) state='BLOCKED_AWAITING_APPROVAL';
   else {
-    try { assertPlanCompletion(plan,{risk:task.risk,owner:task.owner}); state='PLAN_COMPLETE_REQUIRES_VERIFICATION'; }
+    try { assertPlanCompletion(plan,{risk:task.risk,owner:task.owner}); requireBoundEvidence(repo,id,plan,task); state='PLAN_COMPLETE_REQUIRES_VERIFICATION'; }
     catch (err) {
       const reason=String(err.message);
       if (reason.startsWith('INDEPENDENT_REVIEW_REQUIRED')) state='BLOCKED_INDEPENDENT_REVIEW';
-      else if (reason.startsWith('VALIDATION')) state='BLOCKED_VALIDATION';
+      else if (reason.startsWith('VALIDATION')||reason.startsWith('BOUND_EVIDENCE')) state='BLOCKED_VALIDATION';
     }
   }
   const file=path.join(dir,'final-report.md');
@@ -67,10 +71,15 @@ function nextStep(plan,id) {
   return next;
 }
 export function runPlan(argv,repo=DEFAULT_REPO) {
+  if(argv[0]==='active')return runPlanLocked(argv,repo);
+  return withStateLock(repo,()=>runPlanLocked(argv,repo));
+}
+function runPlanLocked(argv,repo) {
   const [command,id,...args]=argv;
   if(command==='active') {
-    if(id!==undefined || args.length)throw Error('Usage: plan active (no task ID or options)');
-    const currentId=findCurrentTask(repo);
+    if(args.length)throw Error('Usage: plan active [task-id]');
+    const currentId=id??findCurrentTask(repo);
+    requireLease(repo,currentId);
     const {plan,dir}=load(repo,currentId);
     if(plan.status!=='active')throw Error('PLAN_REQUIRED: no active unfinished plan');
     for(const [name,prefix] of [['plan.md',`# Locked execution plan: ${currentId}`],['handoff.md',`# Agent task handoff: ${currentId}`]]){
@@ -91,18 +100,28 @@ export function runPlan(argv,repo=DEFAULT_REPO) {
     if(facts.git_backed && !facts.branch)throw Error('DETACHED_HEAD: select named branch before creating plan');
     const dir=taskDir(repo,id);
     if(assertSafeFile(path.join(dir,'plan.json')))throw Error('plan already exists');
+    const evidenceMode=one(opts,'--evidence-mode',false)??'reported';
+    if(!['reported','bound'].includes(evidenceMode))throw Error('INVALID_EVIDENCE_MODE');
+    if(evidenceMode==='bound')normalizeScope(opts['--allowed']);
     const handoffArgs=['start',id,'--goal',goal];
     for(const [key,values] of Object.entries(opts)){
-      if(key==='--goal'||key==='--step')continue;
+      if(key==='--goal'||key==='--step'||key==='--evidence-mode')continue;
       for(const value of values)handoffArgs.push(key,value);
     }
     handoffArgs.push('--next',`S1: ${steps[0]}`);
     handoff(handoffArgs,repo); // Create checkpoint BEFORE implementation/delegation.
-    const plan={schemaVersion:1,taskId:id,repo:path.resolve(repo),git_backed:facts.git_backed,startBranch:facts.branch,startHead:facts.head,status:'active',goal,acceptance:opts['--accept'],steps:steps.map((text,i)=>({id:`S${i+1}`,text,status:'pending',evidence:null})),findings:[],checks:[],review:null,createdAt:new Date().toISOString()};
+    const plan={schemaVersion:1,taskId:id,repo:path.resolve(repo),git_backed:facts.git_backed,startBranch:facts.branch,startHead:facts.head,status:'active',goal,evidenceMode,acceptance:opts['--accept'],steps:steps.map((text,i)=>({id:`S${i+1}`,text,status:'pending',evidence:null})),findings:[],checks:[],review:null,createdAt:new Date().toISOString()};
     return persist(repo,id,plan);
   }
   const {plan,task}=load(repo,id);
-  if(command==='step') {
+  requireLease(repo,id);
+  if(command==='progress') {
+    if(Object.keys(opts).some(k=>!['--step','--evidence'].includes(k)))throw Error('unsupported progress option');
+    const s=nextStep(plan,one(opts,'--step'));
+    const evidence=one(opts,'--evidence');
+    (plan.progress??=[]).push({step:s.id,evidence,recordedAt:new Date().toISOString()});
+    handoff(['checkpoint',id,'--note',`Intra-step ${s.id}: ${evidence}`],repo);
+  } else if(command==='step') {
     if(Object.keys(opts).some(k=>!['--step','--evidence'].includes(k)))throw Error('unsupported step option');
     const s=nextStep(plan,one(opts,'--step'));
     s.status='done';s.evidence=one(opts,'--evidence');
@@ -129,14 +148,20 @@ export function runPlan(argv,repo=DEFAULT_REPO) {
     finding.status='reported-approved';finding.approvalRef=one(opts,'--approvalref');finding.amendment={beforeStepId:before??null,addedStepIds:ids};
     // This string is an audit reference, NOT verification of user approval.
   } else if(command==='check') {
-    if(Object.keys(opts).some(k=>!['--result','--status','--accept'].includes(k)))throw Error('unsupported check option');
+    if(Object.keys(opts).some(k=>!['--result','--status','--accept','--evidence-id'].includes(k)))throw Error('unsupported check option');
     const status=one(opts,'--status'), acceptanceIds=opts['--accept'];
     if(!['pass','fail','blocked'].includes(status))throw Error('VALIDATION_STATUS_REQUIRED: choose pass, fail or blocked');
     if(!acceptanceIds?.length || new Set(acceptanceIds).size!==acceptanceIds.length ||
        acceptanceIds.some(id=>!/^A[1-9]\d*$/.test(id)||Number(id.slice(1))>plan.acceptance.length)){
       throw Error('VALIDATION_REQUIRED: use valid acceptance IDs A1..An without duplicates');
     }
-    plan.checks.push({status,acceptanceIds,result:one(opts,'--result'),recordedAt:new Date().toISOString()});
+    const evidenceId=one(opts,'--evidence-id',false);
+    if(status==='pass'&&(evidenceId||plan.evidenceMode==='bound')){
+      if(!evidenceId)throw Error('BOUND_EVIDENCE_REQUIRED');
+      const result=evidenceStatus(repo,id,evidenceId,{task,acceptanceIds}).status;
+      if(result!=='fresh')throw Error('BOUND_EVIDENCE_'+result.toUpperCase());
+    }
+    plan.checks.push({status,acceptanceIds,result:one(opts,'--result'),...(evidenceId?{evidenceId}:{}),recordedAt:new Date().toISOString()});
   } else if(command==='review') {
     if(Object.keys(opts).some(k=>!['--reviewer','--evidence','--independent','--result'].includes(k)))throw Error('unsupported review option');
     const independent=one(opts,'--independent'),result=one(opts,'--result');
@@ -149,6 +174,7 @@ export function runPlan(argv,repo=DEFAULT_REPO) {
   } else if(command==='finish') {
     if(Object.keys(opts).length)throw Error('finish takes no options');
     assertPlanCompletion(plan,{risk:task.risk,owner:task.owner}); // Shared with manual finish; do not drift.
+    requireBoundEvidence(repo,id,plan,task);
     plan.status='finished';
     const location=persist(repo,id,plan); // Persist finalized plan FIRST.
     report(repo,id,plan,task,true); // Write actual report before checkpoint close.

@@ -21,11 +21,20 @@ Scope by risk: retain TRIVIAL/STANDARD/HIGH_RISK; avoid redundant gates on low-r
 
 Existing work: #23/#24 addresses pre-edit shared checkpoints and non-Git support; #25 addresses persistent cross-project integration; #26 already shipped skills audit. Reuse the reviewed changes rather than reimplementing those capabilities. Do not mark another issue done solely because a roadmap mentions it.
 
-### First increment (this branch)
 
-New read-only `orasqill knowledge catalog|board|context` reuses existing audit discovery, computes exact SKILL.md byte fingerprints, groups identical name+content, flags conflicting names, and emits compact paginated metadata. It does not prove provenance or runtime activation, deduplicate reference trees, or choose/disable skills. Board reads task records and reports invalid records rather than omitting them. It can page more than 250 historical tasks without changing existing resume behavior. Explicit task context retains mandatory constraints and approval-required findings; a too-small approximate token budget blocks output, never silently trims. It is a projection, not a resume/write/authorization action. The token heuristic is UTF-8 bytes / 4, not a model tokenizer or real savings benchmark.
+### Integration increment (this branch)
 
-Directory scaffold/mapping, Admin report generation, decision routing, lifecycle mutations, leases, evidence binding, recovery and migration are later increments, not implemented by this PR.
+Combines the existing #24 shared checkpoint/non-Git work and #28 knowledge foundation without duplicating their implementations.
+
+- Foundation: schema v1 compatibility; regression suite, scoped filesystem guards, cooperative checkpoint mutex, bounded outputs and a checkpoint-byte benchmark.
+- Knowledge: skill fingerprints/conflicts, optional relative directory map/scaffold, canonical decision-index hints, paginated board, task context, domain route, JSON/Markdown owner/agent reports with protected generated output.
+- Workflow: explicit task resume and pre-edit guard; pause/activate/cancel/supersede with history; intra-step progress; recoverable task-owned leases and checkpoint mutex. Decision supersession uses the existing owner-approved decision files rather than a second ledger.
+- Quality: explicit shell-free validator command, exit/result evidence, scoped fingerprints and opt-in bound acceptance freshness checks; legacy reported mode retained.
+- Workspace: doctor, stable local identity and prepared state-only relocation ticket, scoped snapshot/diff and explicit single-file restore, bundle preview/apply/rollback with backups.
+- Integration: deterministic regression fixtures for the above and a compact checkpoint byte comparison. No real-project cutover, independent review, cross-platform CI acceptance or release claimed.
+
+These are first implementations across all phases, not full production acceptance. Cooperative locks cannot fence arbitrary filesystem or old-client writes. No automatic takeover, provider dispatch, permissions, skill activation, cloud synchronization, destructive cleanup or publish. Explicit scopes and trusted human approval are essential. Relocation requires a prepared ticket and absent original path; interrupted journal recovery is manual. Adapters execute explicit commands, not a hosted plugin system. Reports are paginated projections, not live telemetry. Token estimates are not measured provider usage. Full real-project and provider benchmark, runtime-specific enforcement and independent high-risk review remain acceptance work.
+
 
 ### Regression fixtures to retain
 

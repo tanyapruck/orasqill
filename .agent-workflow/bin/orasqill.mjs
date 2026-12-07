@@ -13,6 +13,13 @@ const commands=Object.freeze({
   deps:'external-skills.mjs',
   skills:'skills-audit.mjs',
   knowledge:'knowledge.mjs',
+  lease:'lease.mjs',
+  validate:'validate.mjs',
+  workspace:'workspace.mjs',
+  snapshot:'recovery.mjs',
+  rollback:'recovery.mjs',
+  upgrade:'upgrade.mjs',
+  version:'upgrade.mjs',
   models:'model-config.mjs',
   plan:'plan-ledger.mjs',
   handoff:'manual-handoff.mjs',
@@ -25,7 +32,12 @@ const usage=`Orasqill commands:
   orasqill configure [--agent claude-code|codex|other] [--workspace <dir>]
   orasqill install-commands [--dry-run] [--refresh] [--global] [--home <dir>]
   orasqill skills audit [--agent all|antigravity|agy|claude|codex] [--workspace <dir>] [--budget <tokens>] [--format json|table]
-  orasqill knowledge catalog|board|context ...
+  orasqill knowledge catalog|board|context|layout|decisions|report|route|benchmark ...
+  orasqill lease acquire|inspect|renew|transfer|recover|release|lock ...
+  orasqill validate run|inspect ...
+  orasqill workspace doctor|identity|prepare-relocation|relocate ...
+  orasqill snapshot create|diff ... | rollback preview|restore ...
+  orasqill version | upgrade check|preview|apply|rollback-preview|rollback ...
   orasqill models preview|resolve|validate ...
   orasqill deps list|check-updates|verify-file|verify-reference ...
   orasqill plan active                    Check for one valid unfinished shared plan (read only)
@@ -44,7 +56,7 @@ export function parseCommand(argv){
   if(command==='configure')return {command:'configure',args};
   if(command==='install-commands')return {command:'install-commands',args};
   if(command==='oranit')throw Error('INIT_ONLY: use the standalone oranit command for workspace initialization');
-  if(Object.hasOwn(commands,command))return {command:'helper',tool:commands[command],args};
+  if(Object.hasOwn(commands,command))return {command:'helper',tool:commands[command],args:['snapshot','rollback','upgrade','version'].includes(command)?[command,...args]:args};
   throw Error('UNKNOWN_COMMAND: '+command+'\n'+usage);
 }
 

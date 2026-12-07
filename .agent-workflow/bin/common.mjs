@@ -48,7 +48,7 @@ export function one(opts, key, required = true) {
   return values[0];
 }
 export function git(repo, argv) {
-  return execFileSync('git', argv, {cwd:repo, encoding:'utf8', timeout:6000, maxBuffer:1024*1024}).trim();
+  return execFileSync('git', argv, {cwd:repo, encoding:'utf8', stdio:['ignore','pipe','pipe'], timeout:6000, maxBuffer:1024*1024}).trim();
 }
 export function gitFacts(repo) {
   const expected=realpathSync.native(repo);

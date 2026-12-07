@@ -10,7 +10,7 @@ All helpers use built-in Node.js modules and Git. They operate on the **current 
 - `orasqill plan review <task-id> --reviewer "..." --independent yes --result pass|fail --evidence "..."` — record reported independent review; required for HIGH_RISK finish. Identity/evidence still require human verification.
 - `orasqill plan report <task-id>` — create a Final Acceptance draft.
 - `orasqill plan finish <task-id>` — shared completion gates, finalize plan and report, then close handoff.
-- `orasqill handoff resume` — find unique unfinished task on current branch and refresh a handoff, no provider launch.
+- `orasqill handoff resume` — find unique active task on current branch, or explicitly selected `resume <task-id>` and refresh a handoff, no provider launch.
 - `orasqill handoff export|finish|checkpoint|start <task-id> ...` — legacy/manual checkpoint commands; direct finish cannot bypass a locked plan.
 - `orasqill schedule <scheduler-tasks.json> [--locked-plan <.agent-workflow/state/task-id/plan.json>]` — output an **advisory** schedule; the scheduler `tasks` graph is NOT the locked ledger’s `steps` schema. Use `--locked-plan` to reject tasks not mapped to distinct pending Plan step IDs and exact objectives, to block skipped pending steps, and to require explicit dependencies matching the locked step order. Task risk flags must be recognized; unknown flags fail closed. See `.agent-workflow/examples/task-plan.example.json`. Does not run workers or enforce ownership.
 
@@ -41,4 +41,14 @@ Tests: `node --test .agent-workflow/tests/*.test.mjs`.
 
 External skills are third-party-owned; use `.agents/skills/agent-workflow-orchestrator/references/DEPENDENCIES.md` and `.agent-workflow/external-skills.lock.json` rather than inlining their instructions into the canonical Orchestrator.
 
-- `orasqill knowledge catalog|board|context` — read-only compact skill metadata, paginated task board, or explicit task context with approximate budget; see `docs/command-reference.md`. No changes to resume/permissions.
+- `orasqill knowledge catalog|board|context` — read-only compact skill metadata, paginated task board, or explicit task context with approximate budget; see `docs/command-reference.md`. No permission grants.
+
+## Next-generation integration preview
+
+- `knowledge layout|decisions|route|report|benchmark` — mapped docs, decision hints, compact reports and approximate byte benchmark. Writes require explicit apply/write.
+- `handoff pause|activate|cancel|supersede <id>`, `handoff resume <id>`, `plan active <id>`, `plan progress <id>` — explicit lifecycle and intra-step recovery.
+- `lease acquire|inspect|renew|transfer|recover|release|lock` — cooperative reservation and checkpoint mutex; no OS enforcement.
+- `validate run|inspect` and `plan start --evidence-mode bound` — explicit command evidence and scoped freshness.
+- `workspace doctor|identity|prepare-relocation|relocate`, `snapshot create|diff`, `rollback preview|restore`, `version`, `upgrade preview|apply|rollback-preview|rollback` — local verified operations; preview and actual authorization before mutations.
+
+Read upstream `docs/command-reference.md` for exact flags, constraints and limits.

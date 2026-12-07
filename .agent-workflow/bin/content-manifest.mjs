@@ -1,0 +1,57 @@
+/** Bounded, deterministic content manifest for evidence and recovery. No file contents in output. */
+import {readdirSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import path from 'node:path';
+import {relativePath,guardedPath,statMaybe,hashFile,SENSITIVE} from './safe-paths.mjs';
+const MAX_FILES=10000,MAX_BYTES=2*1024*1024*1024;
+const excluded=s=>['.git','.agent-workflow','node_modules','library','temp','logs','usersettings'].includes(s.toLowerCase())||SENSITIVE.test(s);
+export const digest=x=>createHash('sha256').update(x).digest('hex');
+export function normalizeScope(scope){
+  if(!Array.isArray(scope)||!scope.length||scope.length>100)throw Error('EXPLICIT_SCOPE_REQUIRED: 1-100 relative files/directories');
+  return [...new Set(scope.map(x=>relativePath(x.replace(/\/$/,''))))].sort();
+}
+export function contentManifest(root,scope){
+  const roots=normalizeScope(scope),rows=new Map();
+  let bytes=0;
+  function visit(rel){
+    if(rows.has(rel))return;
+    if(rel.split('/').some(excluded))throw Error('EXCLUDED_SCOPE_PATH: '+rel);
+    const p=path.join(root,...rel.split('/'));
+    const st=statMaybe(p);
+    if(!st){
+      guardedPath(root,rel,{allowMissing:true});
+      rows.set(rel,{path:rel,kind:'missing'});return;
+    }
+    if(st.isSymbolicLink())throw Error('UNSAFE_SCOPE_PATH: '+rel);
+    if(st.isDirectory()){
+      guardedPath(root,rel,{kind:'dir'});
+      rows.set(rel,{path:rel,kind:'directory'});
+      for(const e of readdirSync(p,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){
+        visit(rel+'/'+e.name);
+        if(rows.size>MAX_FILES)throw Error('SCOPE_FILE_LIMIT_EXCEEDED');
+      }
+      return;
+    }
+    const file=guardedPath(root,rel);
+    const h=hashFile(file);
+    bytes+=h.bytes;
+    if(bytes>MAX_BYTES||rows.size>=MAX_FILES)throw Error('SCOPE_SIZE_LIMIT_EXCEEDED');
+    rows.set(rel,{path:rel,kind:'file',...h});
+  }
+  for(const rel of roots)visit(rel);
+  const entries=[...rows.values()].sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
+  return {schemaVersion:1,scope:roots,entries,bytes,fingerprint:digest(JSON.stringify(entries))};
+}
+export function manifestDiff(before,after){
+  const a=new Map(before.entries.map(x=>[x.path,x])),b=new Map(after.entries.map(x=>[x.path,x]));
+  const changes=[];
+  for(const p of [...new Set([...a.keys(),...b.keys()])].sort()){
+    const old=a.get(p),now=b.get(p);
+    const oldPresent=old&&old.kind!=='missing',newPresent=now&&now.kind!=='missing';
+    if(!oldPresent&&!newPresent)continue;
+    if(!oldPresent)changes.push({path:p,change:'created',after:now});
+    else if(!newPresent)changes.push({path:p,change:'deleted',before:old});
+    else if(JSON.stringify(old)!==JSON.stringify(now))changes.push({path:p,change:'modified',before:old,after:now});
+  }
+  return changes;
+}
