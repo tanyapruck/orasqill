@@ -6,6 +6,8 @@
 
 **Owner decisions:** Before changing product behavior, UI, layout or copy, read the applicable Accepted decisions indexed in `docs/decisions/README.md`. A conflict needs an owner-approved Finding; record lasting owner decisions in the same PR as implementation. Never infer decisions from private agent memory.
 
+**Audit authority (mandatory):** Only the owner-selected Primary Agent may formally audit and accept by default. Any other auditor requires explicit owner approval and verified model AND effort at least equal to the selected baseline; lower or unverified tiers are workers only. HIGH_RISK independence still applies; block acceptance when no eligible reviewer is available. Read `.agents/skills/agent-workflow-orchestrator/references/audit-authority.md` before audit, delegation or final acceptance. Routing presets never grant audit authority.
+
 **Plan before editing or delegating.** Use the canonical Plan Ledger, follow locked steps, record each out-of-plan discovery as a Finding, defer nonessential work and request explicit user approval before essential changes. Close with actual validation and Final Acceptance evidence.
 
 **Coding gate:** the actual executing agent loads `karpathy-guidelines` before coding, SURGICAL edits, bug fixes or refactors; if unavailable report `SETUP_REQUIRED: dependency_unavailable` and pause that code-writing stage. Original source/versions and readiness: `references/DEPENDENCIES.md` under the canonical Skill, plus `.agent-workflow/external-skills.lock.json`.
