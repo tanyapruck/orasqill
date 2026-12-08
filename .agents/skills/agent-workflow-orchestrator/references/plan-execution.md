@@ -43,6 +43,8 @@ The `--approvalref` string is **untrusted audit text only**; it does not authent
 
 ## Validate, report and close
 
+Before any formal audit verdict or `plan finish` / `handoff finish`, enforce [Audit Authority](audit-authority.md), including owner-selected baseline, delegated auditor approval, model/effort eligibility, independence and provenance. If unmet, report BLOCKED without recording a false PASS or finishing the task. The existing CLI ledger does not authenticate these claims.
+
 ```sh
 # A1 is the first --accept criterion, A2 the second, and so on.
 orasqill plan check task-1 --status pass --accept A1 --result "node --test: passed 12/12"
