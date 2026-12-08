@@ -12,6 +12,8 @@ user-invocable: true
 
 **This is an opt-in configuration assistant, not an agent launcher.** The terminal equivalent is `orasqill configure`, with explicit approval before any routing file write. Run only after the user invokes this Skill or explicitly asks to configure mapping. A Slash/Skill call **starts an interview**, not permission to write config, enable workers, change accounts, switch runtimes, or merge code.
 
+**Audit authority is not configurable by routing presets.** Reviewer and critical-review mappings are candidates only. Follow `../agent-workflow-orchestrator/references/audit-authority.md`: the owner-selected Primary Agent audits by default; any delegated auditor needs explicit owner approval and verified non-lower model AND effort. Lower tiers are worker-only. Config-write approval is not approval to invoke an auditor.
+
 ## 1. Inspect before asking
 
 If model config is absent in the current workspace, initialize it alongside the code index with the separate user-invoked `oranit` workflow (or read the neutral template for a preview). Do not assume an initialized workspace means models or providers are active.
