@@ -8,9 +8,11 @@ description: >
 
 # Agent Workflow Orchestrator
 
-Version: 1.3 — Plan-locked, provider-neutral orchestration
+Version: 1.4 — Plan-locked, provider-neutral orchestration with audit authority
 
 **The orchestrator is a task role.** A user or authorized parent assigns an eligible agent to coordinate. The role itself grants no tools, credentials, write access, reviewer independence, new workers or merge/deploy rights. An assigned child cannot expand its scope or promote itself.
+
+**Mandatory audit authority:** Lock the actual owner-selected Primary Agent's model and effort; only it may formally audit/accept by default. Delegated auditors require explicit owner approval and verified non-lower model AND effort. Lower-tier or unverified agents may only perform worker duties. Preserve HIGH_RISK independence; block final acceptance when eligibility is unverified. Follow `references/audit-authority.md` before delegation, audit or closure, including after handoff.
 
 ## Workflow: PLAN → CHECKPOINT → EXECUTE → VALIDATE → CLOSE
 
@@ -21,7 +23,7 @@ Version: 1.3 — Plan-locked, provider-neutral orchestration
 
    Verify success and keep `.agent-workflow/state/` gitignored. **Complete when:** `plan.json`, `plan.md` and `handoff.md` exist locally and the baseline corresponds to the agreed goal. An unconfirmed or incompatible runtime is `SETUP_REQUIRED`, not permission to improvise.
 3. **EXECUTE only the next authorized step.** Respect scope, resource ownership and prerequisites. Record completed steps with `orasqill plan step <task-id> --step S1 --evidence "..."` after inspecting actual results. Record every out-of-plan discovery, including Accepted-decision conflicts, as a Finding first using `orasqill plan finding`. Supersede only with owner approval; document lasting decisions in the **same PR** as implementation. Defer nonessential work; if essential, **pause the affected step, explain impact and obtain explicit user approval before amending the plan or editing that scope**. An `--approvalref` is an audit label, not proof of approval. **Complete when:** each step is done in order with evidence and no outstanding essential Finding blocks progress.
-4. **VALIDATE the integrated result.** Inspect actual Git diff/status and run relevant final checks; use broader regression checks if the changed interface demands them. Use `orasqill plan check <task-id> --status pass|fail|blocked --accept A1 --result ...` to record each acceptance-linked outcome; latest checks must PASS for **every** A1..An. Generate `orasqill plan report <task-id>`. For HIGH_RISK work, record an independent reviewer attestation using `orasqill plan review <task-id>` and verify eligibility separately. **Complete when:** all acceptance IDs have latest PASS outcomes, and applicable independent review/protected approvals have been verified; an assertion string alone is not authority.
+4. **VALIDATE the integrated result.** Inspect actual Git diff/status and run relevant final checks; use broader regression checks if the changed interface demands them. Use `orasqill plan check <task-id> --status pass|fail|blocked --accept A1 --result ...` to record each acceptance-linked outcome; latest checks must PASS for **every** A1..An. Generate `orasqill plan report <task-id>`. Verify audit authority under `references/audit-authority.md` before recording a formal verdict. For HIGH_RISK work, record an independent reviewer attestation using `orasqill plan review <task-id>` and verify eligibility separately. **Complete when:** all acceptance IDs have latest PASS outcomes, and applicable independent review/protected approvals have been verified; an assertion string alone is not authority.
 5. **CLOSE honestly.** Use `orasqill plan finish <task-id>` only if completion gates hold; direct manual-handoff finish cannot bypass the locked plan. Final Acceptance states `COMPLETE` / `PARTIAL` / `BLOCKED`, original scope, steps/results, actual tests, branch/HEAD/PR or deploy status *where verified*, deferred or approval-required Findings, **decision files added or superseded** (or none), and remaining actions. **Complete when:** the user receives an accurate report; failed/blocked or missing checks and absent HIGH_RISK review evidence prohibit a local `finished` flag, and a recorded attestation is not proof of external acceptance.
 
 Read **`references/plan-execution.md`** for Git-backed tasks. Without Git, present the plan and honest checkpoints; do not claim CLI enforcement.
@@ -50,6 +52,7 @@ The owner chooses the receiving agent; stop the prior writer first. For same-bra
 | Consequential unresolved decisions before Plan lock | `references/planning-interview.md` |
 | Choosing Claude/OpenAI orchestrator profile or checking runtime, capacity or role readiness | `references/setup-routing.md` |
 | Worker packets, nested delegation and resource ownership | `references/delegation.md` |
+| Any formal audit, delegation, handoff or acceptance | `references/audit-authority.md` |
 | HIGH_RISK validation or independent review | `references/review-validation.md` |
 | Resuming work or user-directed provider handoff | `references/manual-handoff.md` |
 | Context/token budget decisions | `references/token-budget.md` |
