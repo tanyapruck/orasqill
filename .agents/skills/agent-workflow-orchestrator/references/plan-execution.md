@@ -64,4 +64,4 @@ User-facing report must cover the original authorized objective and scope, statu
 
 ## Manual successor
 
-Run `node .agent-workflow/bin/manual-handoff.mjs resume` from the same Git worktree *after the previous writer is idle*; read `handoff.md` and `plan.md`. Do not regenerate a new plan as a way around unfinished steps or approvals. Out-of-repository continuation requires deliberate sanitized transfer with matching Git changes. More in `manual-handoff.md`.
+Run `orasqill handoff resume --brief` from the same Git worktree *after the previous writer is idle*. Verify live Git and scope. Open the full handoff and plan before audit, acceptance, scope changes, or when the brief is incomplete. Do not regenerate a new plan as a way around unfinished steps or approvals. Out-of-repository continuation requires deliberate sanitized transfer with matching Git changes. More in `manual-handoff.md`.

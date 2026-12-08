@@ -16,7 +16,7 @@ Version: 1.4 — Plan-locked, provider-neutral orchestration with audit authorit
 
 ## Workflow: PLAN → CHECKPOINT → EXECUTE → VALIDATE → CLOSE
 
-1. **PLAN first.** Before broad source search, use `orasqill status`/`orasqill locate`; refresh stale indexes and verify live code (`references/index-navigation.md`). Before implementation or delegation, present the authorized goal, included and excluded scope, ordered steps, risks, acceptance conditions and final checks. Before product/UI/copy work, lock applicable **Accepted** decisions from `docs/decisions/README.md` into the plan. Resolve design choices before lock; see `references/planning-interview.md`. **Complete when:** the plan has clear bounded steps and sufficient user authorization; protected actions still need their separate approvals.
+1. **PLAN first.** Before broad source search, use `orasqill status`/`orasqill locate`; refresh stale indexes and verify live code (`references/index-navigation.md`). Before implementation or delegation, present the authorized goal, included and excluded scope, ordered steps, risks, acceptance conditions and final checks. Before product/UI/copy work, lock applicable **Accepted** owner decisions from `docs/decisions/README.md` into the plan. Resolve design choices before lock; see `references/planning-interview.md`. **Complete when:** the plan has clear bounded steps and sufficient user authorization; protected actions still need their separate approvals.
 2. **CHECKPOINT before changes.** In a Git-backed task, verify a named branch and create the baseline and local checkpoint:
 
    `orasqill plan start <task-id> --goal "..." --step "..." --accept "..."`
@@ -38,7 +38,7 @@ Read **`references/plan-execution.md`** for Git-backed tasks. Without Git, prese
 
 ## User-controlled handoff
 
-The owner chooses the receiving agent; stop the prior writer first. For same-branch continuation, run `node .agent-workflow/bin/manual-handoff.mjs resume`; read `handoff.md` and locked `plan.md` before edits; resume the next step and preserve Findings. Cross-machine: sanitize transfer and match Git evidence. Handoff is never automatic failover.
+The owner chooses the receiving agent; stop the prior writer first. For same-branch continuation, run `orasqill handoff resume --brief`; open the full record before audit, acceptance, scope changes, or if the brief is incomplete. Resume only the authorized next step; preserve Findings. Cross-machine: sanitize transfer and match Git evidence. Handoff is never automatic failover.
 
 ## Read references only when their condition applies
 

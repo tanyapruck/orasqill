@@ -10,6 +10,7 @@ All helpers use built-in Node.js modules and Git. They operate on the **current 
 - `orasqill plan review <task-id> --reviewer "..." --independent yes --result pass|fail --evidence "..."` — record reported independent review; required for HIGH_RISK finish. Identity/evidence still require human verification.
 - `orasqill plan report <task-id>` — create a Final Acceptance draft.
 - `orasqill plan finish <task-id>` — shared completion gates, finalize plan and report, then close handoff.
+- `orasqill handoff resume --brief [task-id]` — read-only summary for an unfinished task on the current branch; preserves full plan/handoff and audit gates.
 - `orasqill handoff resume` — find unique unfinished task on current branch and refresh a handoff, no provider launch.
 - `orasqill handoff export|finish|checkpoint|start <task-id> ...` — legacy/manual checkpoint commands; direct finish cannot bypass a locked plan.
 - `orasqill schedule <scheduler-tasks.json> [--locked-plan <.agent-workflow/state/task-id/plan.json>]` — output an **advisory** schedule; the scheduler `tasks` graph is NOT the locked ledger’s `steps` schema. Use `--locked-plan` to reject tasks not mapped to distinct pending Plan step IDs and exact objectives, to block skipped pending steps, and to require explicit dependencies matching the locked step order. Task risk flags must be recognized; unknown flags fail closed. See `.agent-workflow/examples/task-plan.example.json`. Does not run workers or enforce ownership.
