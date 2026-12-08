@@ -124,6 +124,46 @@ test('resume surfaces locked plan and pending user approval',t=>{
   assert.match(text,/Locked execution plan/);assert.match(text,/Pending approvals: 1/);
 });
 
+test('brief resumes the next step without rewriting the full handoff or plan',t=>{
+  const f=setup(t);f.start();
+  f.call('step','t1','--step','S1','--evidence','diff verified');
+  f.call('check','t1','--status','fail','--accept','A1','--result','regression detected');
+  f.call('finding','t1','--description','Unrelated fix','--impact','Low','--reason','Outside scope','--necessary','no');
+  const files=['task.json','plan.json','plan.md','handoff.md'];
+  const snapshot=()=>files.map(name=>readFileSync(f.file(name),'utf8'));
+  const before=snapshot();
+  const brief=handoff(['resume','--brief'],f.repo);
+  assert.match(brief,/S1: Implement target \(evidence: diff verified\)/);
+  assert.match(brief,/Next: S2: Validate target/);
+  assert.match(brief,/A1 fail: regression detected/);
+  assert.match(brief,/Deferred: F1: Unrelated fix/);
+  assert.match(brief,/Checkpoint only, not authority/);
+  assert.ok(brief.length<before[2].length+before[3].length);
+  assert.deepEqual(snapshot(),before);
+});
+
+test('brief keeps scope and approval blockers visible and accepts explicit task selection',t=>{
+  const f=setup(t);f.start();
+  f.call('start','t2','--goal','Second task','--step','One','--accept','Ready','--forbidden','Do not change routing');
+  f.call('finding','t2','--description','Required decision','--impact','Blocked','--reason','Needs approval','--necessary','yes');
+  assert.throws(()=>handoff(['resume','--brief'],f.repo),/AMBIGUOUS_HANDOFF/);
+  const brief=handoff(['resume','--brief','t2'],f.repo);
+  assert.match(brief,/Next: PAUSED/);
+  assert.match(brief,/Blockers: F1: Required decision/);
+  assert.match(brief,/forbidden Do not change routing/);
+  assert.throws(()=>handoff(['resume','--brief','../t2'],f.repo),/Usage/);
+  execFileSync('git',['-C',f.repo,'checkout','-qb','another']);
+  assert.throws(()=>handoff(['resume','--brief','t2'],f.repo),/NO_HANDOFF/);
+});
+
+test('legacy brief warns when a locked plan is missing',t=>{
+  const f=setup(t);
+  handoff(['start','legacy','--goal','Old task','--risk','HIGH_RISK','--next','Review the old checkpoint'],f.repo);
+  const brief=handoff(['resume','--brief'],f.repo);
+  assert.match(brief,/no locked plan/);
+  assert.match(brief,/audit authority and independence unchanged/);
+});
+
 test('branch mismatch fails closed',t=>{
   const f=setup(t);f.start();execFileSync('git',['-C',f.repo,'checkout','-qb','another']);
   assert.throws(()=>f.call('report','t1'),/BRANCH_MISMATCH/);

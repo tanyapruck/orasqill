@@ -85,8 +85,7 @@ function exportTask(repo,id) {
   atomic(out,content);
   return out;
 }
-export function findCurrentTask(repo=DEFAULT_REPO) {
-  const facts=gitFacts(repo);
+export function findCurrentTask(repo=DEFAULT_REPO, selected=null, facts=gitFacts(repo)) {
   if (!facts.branch) throw Error('DETACHED_HEAD: select named branch before resume');
   const root=path.join(repo,'.agent-workflow/state');
   try {if (lstatSync(root).isSymbolicLink()) throw Error('unsafe state directory');} catch(e) {if(e.code==='ENOENT')throw Error('NO_HANDOFF');throw e;}
@@ -106,15 +105,57 @@ export function findCurrentTask(repo=DEFAULT_REPO) {
     }
     if(branch===facts.branch && state.status!=='finished') ids.push(item.name);
   }
+  if(selected!==null) {
+    if(!ids.includes(selected)) throw Error(`NO_HANDOFF: ${selected} is not unfinished on this branch`);
+    return selected;
+  }
   if(!ids.length) throw Error('NO_HANDOFF: no unfinished task on this branch');
   if(ids.length>1) throw Error(`AMBIGUOUS_HANDOFF: ${ids.join(', ')}`);
   return ids[0];
 }
+function renderBrief(repo,id,facts) {
+  const state=readJSON(path.join(taskDir(repo,id),'task.json'));
+  const plan=readPlan(repo,id,state);
+  const short=(value)=>{const text=clean(value).trim();return text.length>120?text.slice(0,117)+'...':text;};
+  const summary=(items)=>items.length?[...items.slice(0,2).map(short),...(items.length>2?[`+${items.length-2} more (see full record)`]:[])].join('; '):'none recorded';
+  const done=plan?.steps.filter(s=>s.status==='done')??[];
+  const last=done.at(-1);
+  const next=plan?.steps.find(s=>s.status==='pending');
+  const approvals=plan?.findings.filter(f=>f.status==='approval-required')??[];
+  const deferred=plan?.findings.filter(f=>f.status==='deferred')??[];
+  const finding=(f)=>`${f.id}: ${f.description}`;
+  const latest=new Map();
+  const count=Array.isArray(plan?.acceptance)?plan.acceptance.length:0;
+  for(const check of Array.isArray(plan?.checks)?plan.checks:[]) {
+    if(!Array.isArray(check?.acceptanceIds))continue;
+    for(const id of check.acceptanceIds)if(/^A[1-9]\d*$/.test(id)&&Number(id.slice(1))<=count)latest.set(id,check);
+  }
+  const unresolved=[...latest].filter(([,check])=>check.status!=='pass');
+  const validation=unresolved.length?`unresolved ${summary(unresolved.map(([id,c])=>`${id} ${c.status}: ${c.result??''}`))}`:'no recorded failures';
+  const lastCheck=Array.isArray(plan?.checks)?plan.checks.at(-1):null;
+  const checks=plan?`${count-latest.size} missing; ${validation}${lastCheck?.result&&!unresolved.length?`; latest: ${short(lastCheck.result)}`:''}`:`${summary((state.checks??[]).slice(-1))} (legacy, unverified)`;
+  const dir=`.agent-workflow/state/${id}`;
+  return [
+    `${id} | ${clean(facts.branch)} @ ${facts.head.slice(0,12)} | ${clean(state.risk)}`,
+    `Goal: ${short(plan?.goal??state.goal)}`,
+    `Done: ${plan?`${done.length}/${plan.steps.length}${last?`; ${last.id}: ${short(last.text)} (evidence: ${short(last.evidence)||'none recorded'})`:''}`:summary((state.done??[]).slice(-1))}`,
+    `Next: ${approvals.length||(state.blockers??[]).length?'PAUSED; verify blockers before proceeding. ':''}${plan?(next?`${next.id}: ${short(next.text)}`:'validate the full plan; no pending step'):summary(state.next??[])}`,
+    `Blockers: ${summary([...(state.blockers??[]),...approvals.map(finding)])}${!plan?'; no locked plan': ''}`,
+    `Deferred: ${summary(deferred.map(finding))}`,
+    `Scope: allowed ${summary(state.allowed??[])}; forbidden ${summary(state.forbidden??[])}`,
+    `Checks (reported): ${checks}${plan?.review?`; review: ${short(plan.review.result)} (unverified)`:''}`,
+    `Full: ${dir}/handoff.md${plan?`; ${dir}/plan.md`:''}. Read before audit, acceptance, scope changes, or if details are incomplete.`,
+    'Checkpoint only, not authority. Verify prior writer idle and live Git/scope. Lower/unverified tiers: worker only; audit authority and independence unchanged.',
+  ].join('\n');
+}
+
 export function run(argv, repo=DEFAULT_REPO) {
   const [action,id,...arguments_]=argv;
   if(action==='resume') {
-    if(argv.length!==1)throw Error('Usage: manual-handoff resume');
-    return exportTask(repo,findCurrentTask(repo));
+    if(argv.length===1)return exportTask(repo,findCurrentTask(repo));
+    if(id!=='--brief'||arguments_.length>1||(arguments_.length&&!ID.test(arguments_[0])))throw Error('Usage: manual-handoff resume [--brief [task-id]]');
+    const facts=gitFacts(repo);
+    return renderBrief(repo,findCurrentTask(repo,arguments_[0]??null,facts),facts);
   }
   if(!['start','checkpoint','export','finish'].includes(action)||!ID.test(id??''))throw Error('Usage: manual-handoff start|checkpoint|export|finish <task-id>');
   const dir=taskDir(repo,id,action==='start');

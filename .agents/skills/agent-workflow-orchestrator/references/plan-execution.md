@@ -43,6 +43,8 @@ The `--approvalref` string is **untrusted audit text only**; it does not authent
 
 ## Validate, report and close
 
+Before any formal audit verdict or `plan finish` / `handoff finish`, enforce [Audit Authority](audit-authority.md), including owner-selected baseline, delegated auditor approval, model/effort eligibility, independence and provenance. If unmet, report BLOCKED without recording a false PASS or finishing the task. The existing CLI ledger does not authenticate these claims.
+
 ```sh
 # A1 is the first --accept criterion, A2 the second, and so on.
 orasqill plan check task-1 --status pass --accept A1 --result "node --test: passed 12/12"
@@ -62,4 +64,4 @@ User-facing report must cover the original authorized objective and scope, statu
 
 ## Manual successor
 
-Run `node .agent-workflow/bin/manual-handoff.mjs resume` from the same Git worktree *after the previous writer is idle*; read `handoff.md` and `plan.md`. Do not regenerate a new plan as a way around unfinished steps or approvals. Out-of-repository continuation requires deliberate sanitized transfer with matching Git changes. More in `manual-handoff.md`.
+Run `orasqill handoff resume --brief` from the same Git worktree *after the previous writer is idle*. Verify live Git and scope. Open the full handoff and plan before audit, acceptance, scope changes, or when the brief is incomplete. Do not regenerate a new plan as a way around unfinished steps or approvals. Out-of-repository continuation requires deliberate sanitized transfer with matching Git changes. More in `manual-handoff.md`.
