@@ -38,7 +38,7 @@ Read **`references/plan-execution.md`** for Git-backed tasks. Without Git, prese
 
 ## User-controlled handoff
 
-The owner chooses the receiving agent; stop the prior writer first. For same-branch continuation, run `orasqill handoff resume --brief`; open the full record before audit, acceptance, scope changes, or if the brief is incomplete. Resume only the authorized next step; preserve Findings. Cross-machine: sanitize transfer and match Git evidence. Handoff is never automatic failover.
+The owner chooses the receiving agent; stop the prior writer first. For same-branch continuation, run `orasqill handoff resume --brief`; obey FULL_RECORD_REQUIRED; read full records for audit, acceptance, scope changes or incomplete briefs. Resume only the authorized next step; preserve Findings. Cross-machine: sanitize transfer and match Git evidence. Handoff is never automatic failover.
 
 ## Read references only when their condition applies
 

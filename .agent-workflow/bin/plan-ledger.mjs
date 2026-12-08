@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_REPO, projectRepo, options, one, gitFacts, taskDir, readJSON, assertSafeFile, atomic, saveJSON, clean, bullets } from './common.mjs';
 import { run as handoff, assertPlanCompletion } from './manual-handoff.mjs';
-const START=['--goal','--step','--accept','--allowed','--forbidden','--owner','--risk'];
+const START=['--primary-agent','--primary-runtime','--primary-model','--primary-effort','--primary-approvalref','--goal','--step','--accept','--allowed','--forbidden','--owner','--risk'];
 const ALL=[...START,'--evidence','--description','--impact','--reason','--necessary','--finding','--approvalref','--before','--result','--status','--reviewer','--independent'];
 
 function render(plan) {
