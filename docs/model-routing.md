@@ -15,6 +15,8 @@ An **optional third route** `.agent-workflow/routing/other.json` supports custom
 
 Run `orasqill models resolve claude-code`, `orasqill models resolve codex`, or `orasqill models resolve other` to inspect the selected mapping. Other Model requires an explicit user choice; it is never silently substituted. Agent identity must come from the actual runtime rather than an arbitrary filename.
 
+**Audit authority is separate from routing.** The owner-selected Primary Agent audits and accepts by default. Any other auditor requires explicit owner approval and verified model AND effort at least equal to the actual baseline; lower tiers are worker-only. Preset reviewer rows are proposals, not approval. HIGH_RISK independent review remains required. If no eligible reviewer is available, block acceptance. See the [mandatory audit policy](../.agents/skills/agent-workflow-orchestrator/references/audit-authority.md).
+
 You can customize model/effort assignments per agent. Bundled profiles are suggested starting points:
 
 | Stage | OpenAI orchestrates (`openai-orchestrator.json`) | Claude orchestrates (`claude-orchestrator.json`) |
