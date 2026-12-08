@@ -6,6 +6,8 @@ Default safely to one orchestrator and sequential subtasks. **Nested opt-in:** `
 
 Verify required external Skill readiness **per executing worker**, especially `karpathy-guidelines` for code changes, using `DEPENDENCIES.md`. A confirmed model mapping is not proof of Skill loadability. The optional pre-plan `grill-with-docs` interview requires explicit activation and its two upstream sub-skills.
 
+**Audit authority:** All reviewer and critical-review mappings are advisory candidates only. Before invocation, apply [the mandatory audit policy](audit-authority.md); lock the actual owner-selected primary model/effort, obtain explicit approval for a separate auditor, and verify both floors independently. Lower tiers are workers only. Never use preset selection or fallback as approval.
+
 ## Optional model/effort profiles
 
 For an interactive user-invoked interview rather than manually choosing or editing JSON, load the separate canonical Skill `.agents/skills/configure-models/SKILL.md`. In Claude Code install its `.claude/skills/configure-models/SKILL.md` adapter for `/configure-models`; in Codex invoke `$configure-models`. It asks only for missing runtime/model/effort decisions, previews changes and requires **separate explicit approval before writing** the invoking agent's own `.agent-workflow/routing/<agent>.json`. Use read-only `orasqill models preview`, `orasqill models resolve claude-code|codex|other --workspace .` and `orasqill models validate` helpers. Loading a Skill does not itself authorize provider activation, model switching or config writes.
