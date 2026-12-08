@@ -156,6 +156,31 @@ test('brief keeps scope and approval blockers visible and accepts explicit task 
   assert.throws(()=>handoff(['resume','--brief','t2'],f.repo),/NO_HANDOFF/);
 });
 
+test('brief explicitly pauses when critical details are truncated',t=>{
+  const f=setup(t);
+  f.call('start','t1','--goal','Review '+ 'x'.repeat(140),'--step','Inspect '+ 'y'.repeat(140),
+    '--accept','A','--accept','B','--accept','C','--allowed','src/a','--allowed','src/b','--allowed','src/c',
+    '--forbidden','private/a','--forbidden','private/b','--forbidden','private/c');
+  const brief=handoff(['resume','--brief'],f.repo);
+  assert.match(brief,/FULL_RECORD_REQUIRED: goal, next step, scope, acceptance/);
+  assert.match(brief,/Next: PAUSED; read full record before execution/);
+  assert.match(brief,/Initial primary \(reported\): UNKNOWN/);
+});
+
+test('brief carries only reported primary baseline and rejects incomplete metadata',t=>{
+  const f=setup(t);
+  const start=['start','t1','--goal','Review','--step','Inspect','--accept','Checked'];
+  assert.throws(()=>f.call(...start,'--primary-agent','primary'),/missing --primary-runtime/);
+  assert.equal(existsSync(f.file('task.json')),false);
+  f.call(...start,'--primary-agent','primary','--primary-runtime','test-runtime','--primary-model','test-model',
+    '--primary-effort','high','--primary-approvalref','owner selection');
+  const brief=handoff(['resume','--brief'],f.repo);
+  assert.match(brief,/primary \/ test-runtime \/ test-model \/ high; selection ref: owner selection \(reported; not authorization\)/);
+  assert.match(readFileSync(f.file('handoff.md'),'utf8'),/Initial primary audit baseline:/);
+  assert.doesNotMatch(brief,/FULL_RECORD_REQUIRED/);
+  assert.equal(f.state().auditBaseline.model,'test-model');
+});
+
 test('legacy brief warns when a locked plan is missing',t=>{
   const f=setup(t);
   handoff(['start','legacy','--goal','Old task','--risk','HIGH_RISK','--next','Review the old checkpoint'],f.repo);

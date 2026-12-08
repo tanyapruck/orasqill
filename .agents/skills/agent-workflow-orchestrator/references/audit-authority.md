@@ -11,3 +11,5 @@ Applies to every task, risk level, agent route, nested delegation and handoff. T
 7. **Audit provenance.** Record task ID, primary identity/runtime/model/effort, actual auditor identity/runtime/model/effort, comparison basis, owner approval reference (if delegated), independence where applicable, audited revision/diff, checks and verdict. Approval references and ledger entries are reported evidence, not authentication. A worker's PASS test result is not a formal audit PASS.
 
 Orasqill's portable CLI does not launch agents or authenticate runtime/model/approval claims. This is a mandatory agent-execution policy; existing ledger checks are additional structural gates, not proof that this policy was followed.
+
+The optional five `--primary-*` start flags record the initial owner-selected baseline in task state and handoff. They are reported claims only. No recorded baseline or incomplete metadata is UNKNOWN, not a grant. For an approved later primary handoff, record updated evidence in the full task record and verify it; never treat the initial baseline as current proof.

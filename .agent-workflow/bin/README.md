@@ -41,3 +41,5 @@ Tests: `node --test .agent-workflow/tests/*.test.mjs`.
 - `orasqill deps check-updates [--source matt|ponytail|karpathy]` — read-only GitHub commit/tree lookup, with per-Skill and tracked reference-file `unchanged`, `changed` or `missing_upstream`; API errors return `unknown`. No downloading, installing, vendoring, source edits or automatic lockfile bump.
 
 External skills are third-party-owned; use `.agents/skills/agent-workflow-orchestrator/references/DEPENDENCIES.md` and `.agent-workflow/external-skills.lock.json` rather than inlining their instructions into the canonical Orchestrator.
+
+Optional `plan start` / `handoff start` provenance: all of `--primary-agent`, `--primary-runtime`, `--primary-model`, `--primary-effort`, `--primary-approvalref`, or none. Brief resume emits FULL_RECORD_REQUIRED on incomplete critical context; inspect full records before execution.

@@ -65,3 +65,5 @@ User-facing report must cover the original authorized objective and scope, statu
 ## Manual successor
 
 Run `orasqill handoff resume --brief` from the same Git worktree *after the previous writer is idle*. Verify live Git and scope. Open the full handoff and plan before audit, acceptance, scope changes, or when the brief is incomplete. Do not regenerate a new plan as a way around unfinished steps or approvals. Out-of-repository continuation requires deliberate sanitized transfer with matching Git changes. More in `manual-handoff.md`.
+
+At task start, optionally record the verified owner selection using all five flags: `--primary-agent`, `--primary-runtime`, `--primary-model`, `--primary-effort`, `--primary-approvalref`. Use actual values only; otherwise omit them and report UNKNOWN. The initial baseline is immutable reported evidence, not authorization. Verify current runtime and any later owner-approved handoff/rebaseline in full evidence before audit.

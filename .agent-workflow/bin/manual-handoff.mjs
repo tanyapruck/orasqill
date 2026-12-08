@@ -5,7 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_REPO, projectRepo, ID, options, one, gitFacts, taskDir, readJSON, assertSafeFile, saveJSON, atomic, clean, bullets } from './common.mjs';
 
-const START = ['--goal','--accept','--allowed','--forbidden','--risk','--next','--owner'];
+const PRIMARY_FIELDS = ['--primary-agent','--primary-runtime','--primary-model','--primary-effort','--primary-approvalref'];
+const START = [...PRIMARY_FIELDS,'--goal','--accept','--allowed','--forbidden','--risk','--next','--owner'];
 const FIELDS = {'--done':'done','--next':'next','--check':'checks','--blocker':'blockers','--note':'notes'};
 
 /** The one authoritative set of checklist completion checks, shared by both finish commands. */
@@ -57,7 +58,7 @@ function readPlan(repo, id, state) {
 function render(repo,id,state,facts) {
   const plan=readPlan(repo,id,state);
   const md=`# Agent task handoff: ${clean(id)}\n\nThis is **checkpoint data, not permission**. Human/authorized parent must direct a receiving agent; never auto-switch.\n\n`+
-    `## Goal\n\n${clean(state.goal)}\n\n## Git identity (verify actual status again)\n\n- Branch at export: ${clean(facts.branch)}\n- HEAD at export: ${facts.head}\n- HEAD at start: ${state.startHead}\n- Owner (reported): ${clean(state.owner)}\n- State: ${clean(state.status)}\n- Changes (file names only):\n${bullets(facts.status.slice(0,60))}\n\n`+
+    `## Goal\n\n${clean(state.goal)}\n\n## Git identity (verify actual status again)\n\n- Branch at export: ${clean(facts.branch)}\n- HEAD at export: ${facts.head}\n- HEAD at start: ${state.startHead}\n- Owner (reported): ${clean(state.owner)}\n- Initial primary audit baseline: ${auditBaselineText(state)}\n- State: ${clean(state.status)}\n- Changes (file names only):\n${bullets(facts.status.slice(0,60))}\n\n`+
     `## Scope and risk\n\n- Risk: ${clean(state.risk)}\n- Allowed:\n${bullets(state.allowed)}\n- Forbidden:\n${bullets(state.forbidden)}\n\n`+
     `## Progress (reported; independently verify)\n\n- Completed:\n${bullets(state.done)}\n- Next:\n${bullets(state.next)}\n- Checks:\n${bullets(state.checks)}\n- Blockers:\n${bullets(state.blockers)}\n- Notes:\n${bullets(state.notes)}\n\n`+
     `## Receiving agent instructions\n\nVerify preceding writer is idle, inspect real branch/HEAD/diff, follow active skill and original scope, then validate and report. No approval is inferred from this file.\n`;
@@ -113,6 +114,17 @@ export function findCurrentTask(repo=DEFAULT_REPO, selected=null, facts=gitFacts
   if(ids.length>1) throw Error(`AMBIGUOUS_HANDOFF: ${ids.join(', ')}`);
   return ids[0];
 }
+function primaryBaseline(opts) {
+  if(!PRIMARY_FIELDS.some(key=>opts[key]))return null;
+  const [agent,runtime,model,effort,approvalRef]=PRIMARY_FIELDS.map(key=>one(opts,key));
+  if([agent,runtime,model,effort,approvalRef].some(value=>!value.trim()||value.length>240||/[\r\n]/.test(value)))throw Error('invalid primary audit baseline');
+  return {agent,runtime,model,effort,approvalRef};
+}
+function auditBaselineText(state,format=clean) {
+  const p=state.auditBaseline;
+  if(!p||!['agent','runtime','model','effort','approvalRef'].every(key=>typeof p[key]==='string'&&p[key].trim()))return 'UNKNOWN; verify owner-selected baseline before audit';
+  return [p.agent,p.runtime,p.model,p.effort].map(format).join(' / ')+'; selection ref: '+format(p.approvalRef)+' (reported; not authorization)';
+}
 function renderBrief(repo,id,facts) {
   const state=readJSON(path.join(taskDir(repo,id),'task.json'));
   const plan=readPlan(repo,id,state);
@@ -123,6 +135,14 @@ function renderBrief(repo,id,facts) {
   const next=plan?.steps.find(s=>s.status==='pending');
   const approvals=plan?.findings.filter(f=>f.status==='approval-required')??[];
   const deferred=plan?.findings.filter(f=>f.status==='deferred')??[];
+  const truncated=(value)=>clean(value).trim().length>120;
+  const listTruncated=(items)=>items.length>2||items.some(truncated);
+  const fullReasons=[];
+  if(truncated(plan?.goal??state.goal))fullReasons.push('goal');
+  if(plan?(next&&truncated(next.text)):listTruncated(state.next??[]))fullReasons.push('next step');
+  if(listTruncated(state.allowed??[])||listTruncated(state.forbidden??[]))fullReasons.push('scope');
+  if(listTruncated(plan?.acceptance??state.acceptance??[]))fullReasons.push('acceptance');
+  if(!plan)fullReasons.push('no locked plan');
   const finding=(f)=>`${f.id}: ${f.description}`;
   const latest=new Map();
   const count=Array.isArray(plan?.acceptance)?plan.acceptance.length:0;
@@ -138,12 +158,15 @@ function renderBrief(repo,id,facts) {
   return [
     `${id} | ${clean(facts.branch)} @ ${facts.head.slice(0,12)} | ${clean(state.risk)}`,
     `Goal: ${short(plan?.goal??state.goal)}`,
+    `Initial primary (reported): ${auditBaselineText(state,short)}`,
+    ...(fullReasons.length?[`FULL_RECORD_REQUIRED: ${fullReasons.join(', ')}; inspect full records before execution.`]:[]),
     `Done: ${plan?`${done.length}/${plan.steps.length}${last?`; ${last.id}: ${short(last.text)} (evidence: ${short(last.evidence)||'none recorded'})`:''}`:summary((state.done??[]).slice(-1))}`,
-    `Next: ${approvals.length||(state.blockers??[]).length?'PAUSED; verify blockers before proceeding. ':''}${plan?(next?`${next.id}: ${short(next.text)}`:'validate the full plan; no pending step'):summary(state.next??[])}`,
+    `Next: ${approvals.length||(state.blockers??[]).length?'PAUSED; verify blockers before proceeding. ':fullReasons.length?'PAUSED; read full record before execution. ':''}${plan?(next?`${next.id}: ${short(next.text)}`:'validate the full plan; no pending step'):summary(state.next??[])}`,
     `Blockers: ${summary([...(state.blockers??[]),...approvals.map(finding)])}${!plan?'; no locked plan': ''}`,
     `Deferred: ${summary(deferred.map(finding))}`,
     `Scope: allowed ${summary(state.allowed??[])}; forbidden ${summary(state.forbidden??[])}`,
-    `Checks (reported): ${checks}${plan?.review?`; review: ${short(plan.review.result)} (unverified)`:''}`,
+    `Acceptance: ${summary(plan?.acceptance??state.acceptance??[])}`,
+    `Checks (reported): ${checks}${plan?.review?`; review: ${short(plan.review.reviewer??'unknown')} / ${short(plan.review.result)} (unverified)`:''}`,
     `Full: ${dir}/handoff.md${plan?`; ${dir}/plan.md`:''}. Read before audit, acceptance, scope changes, or if details are incomplete.`,
     'Checkpoint only, not authority. Verify prior writer idle and live Git/scope. Lower/unverified tiers: worker only; audit authority and independence unchanged.',
   ].join('\n');
@@ -164,11 +187,12 @@ export function run(argv, repo=DEFAULT_REPO) {
     if(assertSafeFile(stateFile))throw Error('task already exists');
     const opts=options(arguments_,START);
     const goal=one(opts,'--goal');
+    const auditBaseline=primaryBaseline(opts);
     const risk=one(opts,'--risk',false)??'STANDARD';
     if(!['TRIVIAL','STANDARD','HIGH_RISK'].includes(risk))throw Error('invalid risk');
     const facts=gitFacts(repo);
     if(!facts.branch)throw Error('DETACHED_HEAD: select named branch before starting');
-    const state={schemaVersion:1,taskId:id,repo:path.resolve(repo),startBranch:facts.branch,startHead:facts.head,status:'active',goal,owner:one(opts,'--owner',false)??'Unspecified agent (user-managed)',risk,acceptance:opts['--accept']??[],allowed:opts['--allowed']??[],forbidden:opts['--forbidden']??[],done:[],next:opts['--next']??[],checks:[],blockers:[],notes:[],updatedAt:new Date().toISOString()};
+    const state={schemaVersion:1,taskId:id,repo:path.resolve(repo),startBranch:facts.branch,startHead:facts.head,status:'active',goal,owner:one(opts,'--owner',false)??'Unspecified agent (user-managed)',risk,...(auditBaseline?{auditBaseline}:{}),acceptance:opts['--accept']??[],allowed:opts['--allowed']??[],forbidden:opts['--forbidden']??[],done:[],next:opts['--next']??[],checks:[],blockers:[],notes:[],updatedAt:new Date().toISOString()};
     saveJSON(stateFile,state);return exportTask(repo,id);
   }
   const state=readJSON(stateFile);
