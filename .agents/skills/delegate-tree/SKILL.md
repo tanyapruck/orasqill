@@ -15,6 +15,8 @@ non-overlapping file ownership, expensive work worth delegation, and a runtime
 that can actually spawn bounded subagents. Do not recommend it for tiny changes,
 one-file fixes, tightly shared state, or a runtime without delegation support.
 
+**Audit authority:** Apply the canonical `../agent-workflow-orchestrator/references/audit-authority.md` at every depth. A lower-model or lower-effort child is a worker only, even if named Sub-Orchestrator; no child may issue formal audit verdicts without explicit owner approval and verified eligibility. Root must preserve the owner-selected Primary Agent's audit/acceptance authority and HIGH_RISK independence.
+
 ## User invocation or agent suggestion
 
 - Direct: `$delegate-tree` (Codex) / `/delegate-tree` (Claude Code).
