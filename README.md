@@ -100,7 +100,7 @@ Orasqill supplies suggested task-specific candidates. **These are not active mod
 | High-risk review | Claude Opus 5.5 · XHigh | GPT-6.1 Sol · Max (Ultra requested) |
 | Final report | GPT-6 Luna · Low | Claude Haiku 5.5 · Low |
 
-**Audit authority:** reviewer rows are candidates only. The owner-selected Primary Agent retains formal audit and final acceptance authority; any delegated auditor requires explicit owner approval and verified non-lower model and reasoning effort. Lower-tier agents are workers only. [Mandatory policy](.agents/skills/agent-workflow-orchestrator/references/audit-authority.md).
+**Audit:** Preset reviewers are candidates only; lower model/effort is worker-only. Other auditors require owner approval and verified eligibility. [Policy](.agents/skills/agent-workflow-orchestrator/references/audit-authority.md).
 
 **Other Model** starts blank in `.agent-workflow/routing/other.json` after `oranit --profile other`. You choose its provider, runtime and models explicitly. See [Model Routing](docs/model-routing.md) for full stage-level settings, approvals and client-specific effort notes.
 
