@@ -242,3 +242,36 @@ Merge these lines into the destination project's `.gitignore` (keep any existing
 .agent-workflow/index/
 ```
 
+
+### Compact workflow (Decision 0002)
+
+Once the owner approves a bounded plan, execute within it without repeated approvals. Use these optional helpers from the initialized project; they never grant permissions, launch models or change audit eligibility.
+
+```sh
+orasqill begin
+orasqill plan start task-1 --goal "Fix the behavior" --step "Implement and test" --accept "Relevant tests pass" --allowed src/ --approvalref "Owner approved plan"
+orasqill plan progress task-1 --step S1 --evidence "Edit complete; next run tests"
+orasqill begin task-1
+orasqill gate execute task-1
+orasqill evidence brief task-1
+orasqill gate finish task-1
+```
+
+If an exact protected action was explicitly approved with the plan, record e.g. `--authorize "merge:repo/pr/123"` (repeat for other exact targets). This is reported metadata only; verify actual approval. Audit assignments cannot use this option.
+
+| Optional command | Purpose and limit |
+|---|---|
+| `orasqill begin [task-id]` | Resolve current branch, index and active task. No task -> PLAN_REQUIRED; ambiguity blocks. Follow the brief or read full records on FULL_RECORD_REQUIRED. |
+| `orasqill context [task-id]` | Compact context plus receipt. |
+| `orasqill context --delta [task-id] --since <receipt> --same-session yes` | Omit repeated history only when the actual same-session baseline and bounded source/task fingerprint match. Otherwise send full brief. Unreadable, large or unsupported source falls back to full context. Ignored files and runtime activation are not certified. |
+| `orasqill gate execute\|audit\|finish [task-id]` | Read-only structural status. Exit 2 for blocked or verification-required gate; never use a structural result as approval. |
+| `orasqill decisions resolve [query]` | Rank Accepted decision links; do not omit uncertain matches. Read actual rules. |
+| `orasqill skills resolve <query> [--agent codex\|claude\|agy\|all] [--home <path>]` | Installed-skill discovery hints; verify required original skill in executing runtime. |
+| `orasqill impact [query]` | Bounded changed-file, text-reference and optional locator hints; not dependency proof. |
+| `orasqill evidence brief [task-id]` / `orasqill diagnose [task-id]` | Latest reported checks, missing/failed acceptance and repeated reported failure signatures; inspect actual evidence, not just summaries. |
+| `orasqill benchmark [task-id]` | Compare UTF-8 bytes in full records and brief; not a token measurement. |
+| `orasqill benchmark compare metrics.json` | Compare reported observed metrics of equivalent baseline/candidate trials. |
+
+For behavioral benchmarks, repeat matched trials using the same task, model, effort, starting state, tools and acceptance criteria, including an interrupted/resumed task. Supply measured total provider tokens including orchestration and recovery; no synthetic estimates. The input schema is `scenario`, `model`, `effort`, `equivalent: true`, and two objects `baseline` / `candidate` each containing nonnegative integers `tokens` (positive), `approvals`, `interventions`, `planRecreations`, `violations`, `wallMs`, and booleans `success`, `recovered`. The comparator does not certify the trial data. Do not replace full audit evidence with a benchmark score.
+
+These helpers currently target initialized Git workspaces on this branch. Non-Git, nested workspace routing, leases and bound evidence integration require the corresponding next-generation implementation and regression verification. Local ignored checkpoints do not travel through Git; sanitize and transfer deliberately when changing machines.
