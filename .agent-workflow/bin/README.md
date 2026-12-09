@@ -62,3 +62,15 @@ Recovery: use `plan recover` after verified stopped-writer/lock/lease recovery. 
 `orasqill skills catalog [query] --agent <runtime> --limit 5 --offset 0`: metadata-only discovery, not activation or permission. Read only the original selected Skill.
 
 `orasqill begin --compact [task-id]` returns keyword/Boolean JSON for ordinary resumes. Full records remain mandatory for HIGH_RISK, audit, acceptance, scope change, uncertainty and incomplete briefs. See command reference.
+
+- `orasqill knowledge catalog|board|context` — read-only compact skill metadata, paginated task board, or explicit task context with approximate budget; see `docs/command-reference.md`. No permission grants.
+
+## Next-generation integration preview
+
+- `knowledge layout|decisions|route|report|benchmark` — mapped docs, decision hints, compact reports and approximate byte benchmark. Writes require explicit apply/write.
+- `handoff pause|activate|cancel|supersede <id>`, `handoff resume <id>`, `plan active <id>`, `plan progress <id>` — explicit lifecycle and intra-step recovery.
+- `lease acquire|inspect|renew|transfer|recover|release|lock` — cooperative reservation and checkpoint mutex; no OS enforcement.
+- `validate run|inspect` and `plan start --evidence-mode bound` — explicit command evidence and scoped freshness.
+- `workspace doctor|identity|prepare-relocation|relocate`, `snapshot create|diff`, `rollback preview|restore`, `version`, `upgrade preview|apply|rollback-preview|rollback` — local verified operations; preview and actual authorization before mutations.
+
+Read upstream `docs/command-reference.md` for exact flags, constraints and limits.

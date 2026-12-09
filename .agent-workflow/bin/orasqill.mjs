@@ -12,10 +12,16 @@ const binDir=path.dirname(fileURLToPath(import.meta.url));
 const projections=new Set(['begin','gate','context','decisions','impact','evidence','diagnose','benchmark']);
 const commands=Object.freeze({
   deps:'external-skills.mjs',
+  skills:'skills-audit.mjs',
+  knowledge:'knowledge.mjs',
   lease:'lease.mjs',
   validate:'validate.mjs',
   host:'host-workflow.mjs',
-  skills:'skills-audit.mjs',
+  workspace:'workspace.mjs',
+  snapshot:'recovery.mjs',
+  rollback:'recovery.mjs',
+  upgrade:'upgrade.mjs',
+  version:'upgrade.mjs',
   models:'model-config.mjs',
   plan:'plan-ledger.mjs',
   handoff:'manual-handoff.mjs',
@@ -28,17 +34,22 @@ const usage=`Orasqill commands:
   orasqill configure [--agent claude-code|codex|other] [--workspace <dir>]
   orasqill install-commands [--dry-run] [--refresh] [--global] [--home <dir>]
   orasqill skills audit [--agent all|antigravity|agy|claude|codex] [--workspace <dir>] [--budget <tokens>] [--format json|table]
+  orasqill knowledge catalog|board|context|layout|decisions|report|route|benchmark ...
+  orasqill lease acquire|inspect|renew|transfer|recover|release|lock ...
+  orasqill validate run|inspect ...
+  orasqill host prepare|record ...
+  orasqill workspace doctor|identity|prepare-relocation|relocate ...
+  orasqill snapshot create|diff ... | rollback preview|restore ...
+  orasqill version | upgrade check|preview|apply|rollback-preview|rollback ...
   orasqill begin [task-id] [--compact] | gate execute|audit|finish [task-id]
   orasqill context [task-id] | context --delta [task-id] --since <receipt> --same-session yes
   orasqill decisions resolve [query] | skills resolve <query> [--agent ...]
   orasqill skills catalog [query] [--agent ...] [--limit 1-50] [--offset n]
   orasqill evidence brief [task-id] | impact [query] | diagnose [task-id]
   orasqill benchmark [task-id] | benchmark compare metrics.json
-  orasqill lease acquire|inspect|renew|transfer|recover|release|lock ...
-  orasqill validate run|inspect ...
-  orasqill host prepare|record ...
   orasqill models preview|resolve|validate ...
   orasqill deps list|check-updates|verify-file|verify-reference ...
+  orasqill plan active                    Check for one valid unfinished shared plan (read only)
   orasqill plan|handoff|delegate|schedule <helper-arguments>
   orasqill help
 
@@ -55,7 +66,7 @@ export function parseCommand(argv){
   if(command==='install-commands')return {command:'install-commands',args};
   if(command==='oranit')throw Error('INIT_ONLY: use the standalone oranit command for workspace initialization');
   if(projections.has(command)||(command==='skills'&&['resolve','catalog'].includes(args[0])))return {command:'helper',tool:'workflow-brief.mjs',args:[command,...args]};
-  if(Object.hasOwn(commands,command))return {command:'helper',tool:commands[command],args};
+  if(Object.hasOwn(commands,command))return {command:'helper',tool:commands[command],args:['snapshot','rollback','upgrade','version'].includes(command)?[command,...args]:args};
   throw Error('UNKNOWN_COMMAND: '+command+'\n'+usage);
 }
 

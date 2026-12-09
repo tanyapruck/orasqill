@@ -274,7 +274,7 @@ If an exact protected action was explicitly approved with the plan, record e.g. 
 
 For behavioral benchmarks, repeat matched trials using the same task, model, effort, starting state, tools and acceptance criteria, including an interrupted/resumed task. Supply measured total provider tokens including orchestration and recovery; no synthetic estimates. The input schema is `scenario`, `model`, `effort`, `equivalent: true`, and two objects `baseline` / `candidate` each containing nonnegative integers `tokens` (positive), `approvals`, `interventions`, `planRecreations`, `violations`, `wallMs`, and booleans `success`, `recovered`. The comparator does not certify the trial data. Do not replace full audit evidence with a benchmark score.
 
-These helpers support initialized Git and non-Git workspaces. Non-Git delta falls back to the full brief; nested workspace routing and full next-generation integration remain separate. Local ignored checkpoints do not travel through Git; sanitize and transfer deliberately when changing machines.
+These helpers support initialized Git and non-Git workspaces. Non-Git delta falls back to the full brief; nested workspace routing remains separate. Local ignored checkpoints do not travel through Git; sanitize and transfer deliberately when changing machines.
 
 #### Writer recovery and handoff timeline
 - `plan start ... --lease-required yes --agent <name> --model <actual-model> --effort <actual-effort>`: explicit-path resumable task, metadata reported; all three identity flags or none.
@@ -304,3 +304,101 @@ For an explicitly owner-selected, stopped-writer handoff in a scoped Git STANDAR
 
 ### Action-needed status and bound-evidence readiness
 On `begin` / `gate execute`, exit 3 with readPolicy FULL_RECORD_REQUIRED means read original records and verify the nextStep (or validation if null); it is not an instruction to abandon the task or downgrade risk. A CHECKPOINT_CHANGED response means retry the read after the writer is idle. For new bound plans and host preparation, preflight names, types and limits without reading excluded contents. BOUND_EVIDENCE_UNAVAILABLE means resolve the incompatible scope/source before starting or resuming; do not weaken exclusions, auto-rebaseline or claim bound validation. Strict validation may still detect later changes or unavailable content. Names-only readiness is not evidence of source integrity.
+
+## Compact knowledge projections (first increment)
+
+Read-only, local JSON; no model invocation or file changes. Use `--workspace <dir>` to select the initialized workspace for board/context, or let those commands find the nearest initialized ancestor. For catalog, omit `--workspace` to audit installed user skills only, or supply it to include the selected workspace's skills. Optional `--home <dir>` supports isolated fixtures. Metadata and reported checkpoint fields are untrusted hints, not authorization or proof of skill readiness. Do not export private task data by default.
+
+```bash
+orasqill knowledge catalog --workspace . --query "unity" --limit 10
+orasqill knowledge board --status active --limit 20
+orasqill knowledge context task-id --budget 3000
+```
+
+- Catalog: exact SKILL.md SHA-256, same-name/byte grouping, conflicts, per-agent locations, compact descriptions. Includes inactive and user-only skills as labeled. `--agent all|agy|claude|codex`, `--query`, `--limit 1..50`, `--offset`. No automatic selection, installation or disabling. Existing `skills audit` retains its original output.
+- Board: paginated task status, next step, blockers and pending approvals; invalid records are visible. Supports `--status`, `--limit`, `--offset`. Board is read-only; explicit resume is documented below. It does not mark tasks complete.
+- Context: explicitly select a task ID, retain scope, next step, blockers, approval-required findings and recorded acceptance statuses. Includes pointers to canonical sources. `--budget 100..10000` is an approximate UTF-8-byte/4 token budget; insufficient budget blocks rather than dropping constraints. Verify the actual plan, branch, writer, skills and current evidence before editing.
+
+See [next-generation roadmap](next-generation-roadmap.md) for the phased upgrade, remaining work and non-goals.
+
+## Next-generation integration preview (#27)
+
+All commands below are local, deterministic, and provider-neutral. Existing state schema 1 and existing command contracts remain supported. New mutation commands are opt-in; recorded approval references, lease tokens, and state files are not evidence of human authorization. Run from the actual initialized workspace unless a documented target is supplied.
+
+### Knowledge and context
+
+```bash
+orasqill knowledge layout --workspace .
+orasqill knowledge layout --workspace . --apply yes
+orasqill knowledge catalog --workspace . --query "save" --limit 10
+orasqill knowledge decisions --workspace . --query "save"
+orasqill knowledge board --status active
+orasqill knowledge context task-id --budget 3000
+orasqill knowledge route task-id --query "save" --agent codex --budget 3000
+orasqill knowledge benchmark task-id
+orasqill knowledge report --audience owner --language th --format markdown
+orasqill knowledge report --audience owner --language th --format markdown --write yes
+orasqill knowledge report --audience agent --format markdown --write yes
+```
+
+Layout previews detected paths; override with `--docs`, `--admin`, `--decisions`, `--handoffs`, `--questions`, `--discussion`. Explicit apply creates missing README scaffolds and a relative mapping, never moves or overwrites existing content. A conflicting existing mapping requires manual review. Reports derive from the same state, use pagination, and only overwrite their own generated-marker files (`Admin/ORASQILL_STATUS.md` or the mapped technical-docs `ORASQILL_BOARD.md`); no automatic commits. Decision rows and skill search are untrusted hints; inspect canonical Accepted decision files and actual required upstream skills. No automatic skill activation. Context budget is approximate UTF-8 bytes/4; mandatory fields are not truncated. Benchmark compares stored checkpoint file bytes with compact packet bytes, not provider consumption.
+
+### Lifecycle, progress and cooperative leasing
+
+```bash
+orasqill handoff resume task-id
+orasqill plan active task-id
+orasqill plan progress task-id --step S1 --evidence "partial work and next action"
+orasqill handoff pause task-id --reason "waiting" --approvalref owner-ref
+orasqill handoff activate task-id --reason "resume authorized" --approvalref owner-ref
+orasqill handoff cancel task-id --reason "cancelled" --approvalref owner-ref
+orasqill handoff supersede task-id --replacement replacement-id --reason "new scope" --approvalref owner-ref
+orasqill lease acquire task-id --agent codex --ttl 900 --approvalref owner-ref --token-file <private-absolute-path>
+orasqill lease inspect task-id
+orasqill lease renew task-id --ttl 900
+orasqill lease transfer task-id --agent claude --epoch 1 --writer-stopped yes --approvalref owner-ref --token-file <new-private-absolute-path>
+orasqill lease recover task-id --agent codex --epoch 1 --writer-stopped yes --approvalref owner-ref --token-file <new-private-absolute-path>
+orasqill lease release task-id
+orasqill lease lock inspect
+orasqill lease lock recover --nonce lock-nonce --writer-stopped yes --approvalref owner-ref
+```
+
+The owner chooses the receiver and confirms the former writer is idle. A no-ID resume requires exactly one active task; explicit resume verifies the selected task's identity and branch. Cancelled/superseded/paused tasks are not completed or automatically resumed. Progress is not step completion. Reservations are task-owned; overlapping allowed path scopes block cooperating writers. Acquire/transfer/recover store a new token in an explicit private host file outside the workspace; set `ORASQILL_LEASE_TOKEN_FILE` in the authorized writer's environment. Never share tokens in chat, logs, or Git. Only the token fingerprint is stored. Renew/release/transfer require the current token (expired release needs stopped-writer confirmation, epoch, approval reference); expiration does not release the reservation. A released task must acquire a new lease before writing checkpoints. Legacy tasks without leases remain supported, with overlap checks. The cooperative checkpoint mutex serializes updated CLI writers; a crash leaves an inspectable lock, and recovery requires expected nonce, stopped writer, recorded approval and inactive local PID. No provider dispatch, OS sandbox, distributed locking, or protection against direct/old-client writes is implied.
+
+### Quality evidence
+
+```bash
+orasqill plan start task-id --goal "bounded change" --step "Implement" --accept "tests pass" --allowed src/ --evidence-mode bound
+orasqill validate run task-id --accept A1 --label "unit tests" --approvalref owner-ref -- node --test tests/example.test.mjs
+orasqill validate inspect task-id ev-example
+orasqill plan check task-id --status pass --accept A1 --result "verified test semantics" --evidence-id ev-example
+orasqill plan finish task-id
+```
+
+Use the actual returned evidence ID. `validate run` executes only an explicit caller-supplied executable and arguments, shell disabled, with timeout 1–600 seconds and bounded captured output. Existing project-native test/lint/build commands are adapters; on Windows use a real executable (e.g. node plus a CLI script), not a shell-only shim. It records actual exit code, hashes, duration, Git HEAD/branch when available and before/after scoped file fingerprints. No raw output by default; `--save-log yes` saves a local ignored artifact that may be sensitive. No execution from Markdown, state, or model-generated adapter config. Source changes during validation block evidence. Bound plans require a fresh successful evidence record per latest PASS and recheck it at finish. Scope is the explicit relative allowed paths, including dependencies needed for the claim; paths outside scope are not covered. Non-Git uses content fingerprint only. Legacy reported mode remains compatible. Exit zero does not prove test semantics or reviewer eligibility. HIGH_RISK independent review remains required.
+
+### Workspace identity, snapshots and upgrade
+
+```bash
+orasqill workspace doctor
+orasqill workspace identity
+orasqill workspace identity --apply yes
+orasqill workspace prepare-relocation --scope src/ --approvalref owner-ref --writer-stopped yes
+orasqill workspace relocate
+orasqill workspace relocate --apply yes --expect-ticket move-example --approvalref owner-ref --writer-stopped yes
+orasqill snapshot create task-id
+orasqill snapshot diff task-id snap-example
+orasqill rollback preview task-id snap-example
+orasqill rollback restore task-id snap-example --file src/a.js --expect-fingerprint preview-sha256 --approvalref owner-ref --writer-stopped yes
+orasqill version
+orasqill upgrade preview --workspace /path/to/target
+orasqill upgrade apply --workspace /path/to/target --expect-fingerprint preview-sha256 --approvalref owner-ref --writer-stopped yes
+orasqill upgrade rollback-preview up-example --workspace /path/to/target
+orasqill upgrade rollback up-example --workspace /path/to/target --expect-fingerprint preview-sha256 --approvalref owner-ref --writer-stopped yes
+```
+
+Use actual returned IDs and hashes. Doctor reports local Node, Git, locator, task integrity, identity and checkpoint lock status; not MCP credentials, permissions or runtime activation. Identity is explicit, stable and local. Prepare a ticket while all writers are stopped and leases released; move files yourself; in destination preview and verify matching scoped content, Git anchor and task/plan hashes. Actual relocation requires the original path absent; a copy cannot silently activate the same workspace identity. Apply backs up and rebinds only state repo fields and identity; no source move, Git switch or deletion. Historical path references remain; regenerate handoffs/index. Ticket and prepared journal stay local. Interrupted/ambiguous relocation requires manual journal/backup inspection; no automatic repair.
+
+Snapshots hash and copy scoped files into ignored local storage, not the whole project. Compare previews before recovery; restore is explicit, one file at a time, backs up current bytes, rejects stale previews and never deletes newly created project files. File-count/byte caps and excluded sensitive/generated paths fail closed.
+
+For upgrades invoke the desired reviewed Orasqill bundle, targeting an initialized workspace. Preview exact bundled-file changes and hash; apply only with the matching preview and actual authorization. Backups and journal stay local. Rollback blocks conflicts and may delete only unchanged files created by that operation, with explicit approval. No owner docs, model config, state migration, global installation, external skills, or source-code upgrade is implicit. Schema stays v1; unknown/corrupt state needs review. No claims of cross-machine synchronization or successful release before CI/review.

@@ -7,7 +7,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const read=name=>readFileSync(path.join(root,name),'utf8').replace(/\r\n/g,'\n');
 const skill=read('.agents/skills/agent-workflow-orchestrator/SKILL.md');
 const guide=read('README.md');
-const names=['plan-execution.md','role-assignment.md','setup-routing.md','delegation.md','review-validation.md','manual-handoff.md','token-budget.md','DEPENDENCIES.md','planning-interview.md','index-navigation.md'];
+const names=['plan-execution.md','role-assignment.md','setup-routing.md','delegation.md','review-validation.md','manual-handoff.md','token-budget.md','DEPENDENCIES.md','planning-interview.md','index-navigation.md','next-generation.md','session-reliability.md','workflow-contract.md'];
 for(const name of names) test(`optional reference is discoverable: ${name}`,()=>{
   assert.match(skill,new RegExp(`references/${name.replaceAll('.','\\.')}`));
   const file=path.join(root,'.agents/skills/agent-workflow-orchestrator/references',name);
@@ -165,6 +165,17 @@ test('agent document editing has an explicit upstream writing guidance route',()
   assert.match(read('.agent-workflow/external-skills.lock.json'),/SKILL-MECHANICS\.md/);
 });
 
+test('shared pre-edit checkpoint gate is specified for built-in agent plans and non-Git workspaces',()=>{
+  const source=read('.agent-workflow/bin/oranit.mjs');
+  const handoff=read('.agents/skills/agent-workflow-orchestrator/references/manual-handoff.md');
+  assert.match(source,/built-in\/private Plan Mode/);
+  assert.match(source,/orasqill plan active/);
+  assert.match(skill,/Built-in\/private Plan Mode/);
+  assert.match(skill,/git_backed: false/);
+  assert.match(handoff,/AMBIGUOUS_HANDOFF/);
+  assert.match(handoff,/non-Git workspace/i);
+});
+
 test('core lifecycle commands include mandatory task IDs',()=>{
   for(const cmd of ['check','review','report','finish']){
     assert.match(skill,new RegExp('orasqill plan '+cmd+' <task-id>'));
@@ -273,4 +284,14 @@ test('public clone instructions use the current GitHub owner',()=>{
     assert.match(doc,/github\.com\/tanyapruck\/orasqill\.git/);
   }
   assert.equal((reference.match(/github\.com\/tanyapruck\/orasqill\.git/g)||[]).length,2);
+});
+
+test('compressed skill retains expanded contract and mandatory runtime gates',()=>{
+  const expanded=read('.agents/skills/agent-workflow-orchestrator/references/workflow-contract.md');
+  for(const phrase of ['Complete when:','explicit user approval','HIGH_RISK','independent review','karpathy-guidelines','SETUP_REQUIRED','Final Acceptance','approval-required']){
+    assert.ok(skill.includes(phrase),phrase);assert.ok(expanded.includes(phrase),phrase);
+  }
+  assert.equal((expanded.match(/Complete when:/g)||[]).length,5);
+  assert.ok(expanded.includes('An `--approvalref` is an audit label, not proof of approval'));
+  assert.ok(expanded.includes('direct manual-handoff finish cannot bypass the locked plan'));
 });
