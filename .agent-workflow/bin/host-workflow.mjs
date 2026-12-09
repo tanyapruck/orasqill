@@ -8,7 +8,7 @@ import {assertApprovalBinding,assertScope} from './approval-binding.mjs';
 import {run as handoff} from './manual-handoff.mjs';
 import {runPlan} from './plan-ledger.mjs';
 import {begin} from './workflow-brief.mjs';
-import {executeValidation} from './evidence.mjs';
+import {executeValidation,assertEvidenceReadiness} from './evidence.mjs';
 import {isDirectRun} from './cli-entry.mjs';
 
 function state(repo,id){
@@ -20,6 +20,7 @@ function state(repo,id){
   if(task.status!=='active'||plan.status!=='active'||task.risk==='HIGH_RISK'||task.blockers.length||plan.findings.some(f=>f.status==='approval-required'))throw Error('HOST_FULL_WORKFLOW_REQUIRED');
   if(task.bindingVersion!==2||plan.evidenceMode!=='bound'||plan.scopeVerification?.status!=='captured')throw Error('HOST_VERIFIED_GIT_SCOPE_AND_BOUND_EVIDENCE_REQUIRED');
   assertScope(repo,task,plan);
+  assertEvidenceReadiness(repo,task.allowed);
   const vf=path.join(dir,'checkpoint-version.json');
   if(!assertSafeFile(vf))throw Error('HOST_CHECKPOINT_VERSION_REQUIRED');
   const receipt=createHash('sha256').update(JSON.stringify([repo,id,lease.epoch,task,plan,readFileSync(vf,'utf8')])).digest('hex');

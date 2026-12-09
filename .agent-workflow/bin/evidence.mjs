@@ -3,9 +3,9 @@ import {spawnSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {writeFileSync,readFileSync} from 'node:fs';
 import path from 'node:path';
-import {gitFacts,ID,assertSafeFile} from './common.mjs';
+import {gitFacts,ID,assertSafeFile,sameWorkspace} from './common.mjs';
 import {guardedPath,jsonFile,hashFile} from './safe-paths.mjs';
-import {contentManifest,digest,normalizeScope} from './content-manifest.mjs';
+import {contentManifest,digest,normalizeScope,assertBoundEvidenceReady} from './content-manifest.mjs';
 import {withStateLock,requireLease,getLease} from './state-control.mjs';
 import {changedFingerprint,assertApprovalBinding,assertScope} from './approval-binding.mjs';
 import {assertNoTransaction} from './checkpoint-transaction.mjs';
@@ -22,6 +22,11 @@ export function readEvidence(repo,id,evidenceId){
 function source(repo,scope,dependencies=[]){
   const git=gitFacts(repo),manifest=contentManifest(repo,[...new Set([...scope,...dependencies])]);
   return {gitBacked:git.git_backed,branch:git.branch,head:git.head,fingerprint:manifest.fingerprint,workspaceChanges:git.git_backed?digest(JSON.stringify(changedFingerprint(repo,git.head))):null,entries:manifest.entries.length,bytes:manifest.bytes};
+}
+export function assertEvidenceReadiness(repo,scope){
+  assertBoundEvidenceReady(repo,scope);
+  try{const facts=gitFacts(repo);if(facts.git_backed)changedFingerprint(repo,facts.head,{namesOnly:true});}
+  catch(e){throw Error('BOUND_EVIDENCE_UNAVAILABLE: '+String(e.message).split(':')[0]);}
 }
 function sameSource(a,b){
   return !!a&&!!b&&a.gitBacked===b.gitBacked&&a.branch===b.branch&&a.head===b.head&&a.fingerprint===b.fingerprint&&a.workspaceChanges===b.workspaceChanges;
@@ -59,7 +64,7 @@ export function executeValidation(repo,id,{acceptanceIds,label,command,args=[],t
     const dir='.agent-workflow/state/'+id;
     const task=jsonFile(guardedPath(repo,dir+'/task.json'));
     const plan=jsonFile(guardedPath(repo,dir+'/plan.json'));
-    if(task.taskId!==id||plan.taskId!==id||task.schemaVersion!==1||plan.schemaVersion!==1||path.resolve(task.repo)!==path.resolve(repo)||path.resolve(plan.repo)!==path.resolve(repo)||task.status!=='active'||plan.status!=='active'||task.startBranch!==plan.startBranch||task.startHead!==plan.startHead)throw Error('TASK_IDENTITY_MISMATCH');
+    if(task.taskId!==id||plan.taskId!==id||task.schemaVersion!==1||plan.schemaVersion!==1||!sameWorkspace(task.repo,repo)||!sameWorkspace(plan.repo,repo)||task.status!=='active'||plan.status!=='active'||task.startBranch!==plan.startBranch||task.startHead!==plan.startHead)throw Error('TASK_IDENTITY_MISMATCH');
     if(new Set(acceptanceIds).size!==acceptanceIds.length||acceptanceIds.some(a=>!/^A[1-9]\d*$/.test(a)||Number(a.slice(1))>plan.acceptance.length))throw Error('INVALID_ACCEPTANCE_ID');
     if(plan.findings.some(f=>f.status==='approval-required'))throw Error('APPROVAL_REQUIRED');
     assertApprovalBinding(task,plan);
@@ -70,7 +75,9 @@ export function executeValidation(repo,id,{acceptanceIds,label,command,args=[],t
       if(task.blockers?.length)throw Error('BLOCKERS_RECORDED');
       if(recordStep&&plan.steps.find(s=>s.status==='pending')?.id!==recordStep)throw Error('OUT_OF_PLAN_OR_ORDER: validation step must be next');
     }
-    const scope=normalizeScope(task.allowed),deps=dependencies.length?normalizeScope(dependencies):[],before=source(repo,scope,deps);
+    const scope=normalizeScope(task.allowed),deps=dependencies.length?normalizeScope(dependencies):[];
+    let before;
+    try{before=source(repo,scope,deps);}catch(e){throw Error('BOUND_EVIDENCE_UNAVAILABLE: '+String(e.message).split(':')[0]);}
     if(before.gitBacked!==(task.git_backed??Boolean(task.startBranch))||(before.gitBacked&&before.branch!==task.startBranch))throw Error('BRANCH_OR_WORKSPACE_MISMATCH');
     return {dir,task,plan,scope,deps,before,checkpointVersion:version(dir),leaseEpoch:getLease(repo,id)?.epoch??null};
   };

@@ -4,7 +4,7 @@ import {writeFileSync,unlinkSync,readdirSync,lstatSync,readFileSync,realpathSync
 import {hostname} from 'node:os';
 import path from 'node:path';
 import {guardedPath,statMaybe,jsonFile,relativePath} from './safe-paths.mjs';
-import {saveJSON,ID} from './common.mjs';
+import {saveJSON,ID,sameWorkspace} from './common.mjs';
 const held=new Set();
 const sha=t=>createHash('sha256').update(t).digest('hex');
 const clock=()=>Date.now();
@@ -24,7 +24,7 @@ export function withStateLock(repo,fn,{allowUnbound=false}={}){
     const identityFile=guardedPath(repo,'.agent-workflow/state/_workspace.json',{allowMissing:true});
     if(!allowUnbound&&statMaybe(identityFile)){
       const i=jsonFile(identityFile);
-      if(i.schemaVersion!==1||typeof i.boundRoot!=='string'||path.resolve(i.boundRoot)!==path.resolve(repo))throw Error('WORKSPACE_IDENTITY_UNBOUND: inspect relocation before writes');
+      if(i.schemaVersion!==1||typeof i.boundRoot!=='string'||!sameWorkspace(i.boundRoot,repo))throw Error('WORKSPACE_IDENTITY_UNBOUND: inspect relocation before writes');
     }
     return fn();
   }
@@ -76,7 +76,7 @@ export function requireLease(repo,id,token=hostToken(),{recoveryTask}={}){
   if(l?.status==='released')throw Error('LEASE_RELEASED: acquire a new lease before checkpoint writes');
   if(!l){
     const task=recoveryTask??jsonFile(guardedPath(repo,'.agent-workflow/state/'+id+'/task.json'));
-    if(task.schemaVersion!==1||task.taskId!==id||path.resolve(task.repo)!==path.resolve(repo))throw Error('TASK_IDENTITY_MISMATCH');
+    if(task.schemaVersion!==1||task.taskId!==id||!sameWorkspace(task.repo,repo))throw Error('TASK_IDENTITY_MISMATCH');
     if(task.leaseRequired)throw Error('LEASE_REQUIRED: acquire a writer lease');
     let resources;try{resources=(task.allowed??[]).map(normalizeResource);}catch{resources=[];}
     const state=guardedPath(repo,'.agent-workflow/state',{kind:'dir'});
@@ -96,7 +96,7 @@ export function changeLease(repo,id,action,{agent,ttl=900,epoch,writerStopped,ap
   if(!ID.test(id??''))throw Error('INVALID_TASK_ID');
   return withStateLock(repo,()=>{
     const task=jsonFile(guardedPath(repo,'.agent-workflow/state/'+id+'/task.json'));
-    if(task.taskId!==id||task.schemaVersion!==1||path.resolve(task.repo)!==path.resolve(repo))throw Error('TASK_IDENTITY_MISMATCH');
+    if(task.taskId!==id||task.schemaVersion!==1||!sameWorkspace(task.repo,repo))throw Error('TASK_IDENTITY_MISMATCH');
     const old=getLease(repo,id);
     const file=leasePath(repo,id);
     if(action==='release'){

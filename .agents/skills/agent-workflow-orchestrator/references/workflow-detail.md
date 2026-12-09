@@ -1,10 +1,6 @@
----
-name: agent-workflow-orchestrator
-description: >
-  Coordinate user-assigned multi-step or delegated work. Use for upfront planning,
-  plan-locked surgical changes, agent-to-agent handoffs, findings that require
-  scope approval, and final acceptance of orchestrated tasks.
----
+# Supplemental workflow detail
+
+Historical detailed guidance; current SKILL.md, Accepted decisions and live CLI contract take precedence. Never load this entire reference for an ordinary compact resume.
 
 # Agent Workflow Orchestrator
 

@@ -6,7 +6,7 @@ import {gitFacts} from './common.mjs';
 export const digest=x=>createHash('sha256').update(x).digest('hex');
 const raw=(repo,args)=>execFileSync('git',args,{cwd:repo,env:{...process.env,GIT_OPTIONAL_LOCKS:'0'},stdio:['ignore','pipe','pipe'],timeout:6000,maxBuffer:4*1024*1024});
 const key=p=>process.platform==='win32'?p.toLowerCase():p;
-export function changedFingerprint(repo,base,{scopeOnly=false,baseline=false,allowed=[],forbidden=[]}={}){
+export function changedFingerprint(repo,base,{scopeOnly=false,baseline=false,allowed=[],forbidden=[],namesOnly=false}={}){
   const facts=gitFacts(repo);
   if(!facts.git_backed)return null;
   const list=args=>raw(repo,args).toString('utf8').split('\0').filter(Boolean);
@@ -27,7 +27,7 @@ export function changedFingerprint(repo,base,{scopeOnly=false,baseline=false,all
     const p=guardedPath(repo,rel,{allowMissing:true});
     let st;try{st=lstatSync(p);}catch(e){if(e.code==='ENOENT'){rows[rel]=null;continue;}throw e;}
     if(!st.isFile()||st.isSymbolicLink()||(bytes+=st.size)>128*1024*1024)throw Error('SOURCE_FINGERPRINT_UNAVAILABLE: '+rel);
-    rows[rel]=hashFile(p,{maxBytes:128*1024*1024}).sha256;
+    rows[rel]=namesOnly?'PRESENT':hashFile(p,{maxBytes:128*1024*1024}).sha256;
   }
   return rows;
 }

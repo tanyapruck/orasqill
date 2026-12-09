@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync,lstatSync} from 'node:fs';
 import path from 'node:path';
 import {isDirectRun} from './cli-entry.mjs';
-import {projectRepo,gitFacts,git,taskDir,readJSON,assertSafeFile,ID,options,one} from './common.mjs';
+import {projectRepo,gitFacts,git,taskDir,readJSON,assertSafeFile,ID,options,one,sameWorkspace} from './common.mjs';
 import {findCurrentTask,readBrief,assertPlanCompletion} from './manual-handoff.mjs';
 import {execute as navigation} from './oranit.mjs';
 import {auditSkills} from './skills-audit.mjs';
@@ -28,8 +28,8 @@ function selectedStable(repo,taskId){
   const task=readJSON(path.join(dir,'task.json'));
   const plan=readJSON(path.join(dir,'plan.json'));
   if(task.status!=='active'||plan.status!=='active'||task.taskId!==taskId||plan.taskId!==taskId||
-     task.schemaVersion!==1||plan.schemaVersion!==1||path.resolve(task.repo)!==path.resolve(repo)||
-     path.resolve(plan.repo)!==path.resolve(repo)||task.startBranch!==facts.branch||
+     task.schemaVersion!==1||plan.schemaVersion!==1||!sameWorkspace(task.repo,repo)||
+     !sameWorkspace(plan.repo,repo)||task.startBranch!==facts.branch||
      (task.git_backed??Boolean(task.startBranch))!==facts.git_backed||
      (plan.git_backed??Boolean(plan.startBranch))!==facts.git_backed||
      plan.startBranch!==task.startBranch||plan.startHead!==task.startHead||plan.goal!==task.goal||
@@ -81,7 +81,7 @@ export function gateResult(stage,{task,plan,fullRequired,repo,taskId}){
   if(stage!=='audit'){try{requireLease(repo,taskId);}catch(e){return {status:e.message.split(':')[0],structuralReady:false};}}
   if(stage==='execute'){
     if(plan.scopeVerification?.status==='unavailable'||(task.git_backed??Boolean(task.startBranch))&&(task.allowed.length||task.forbidden.length)&&Object.hasOwn(plan,'scopeBaseline')&&plan.scopeBaseline===null)return {status:'SCOPE_VERIFICATION_REQUIRED',structuralReady:false};
-    if(fullRequired)return {status:'FULL_RECORD_REQUIRED',structuralReady:false};
+    if(fullRequired)return {status:next?'FULL_RECORD_REQUIRED':'VALIDATION_REQUIRED',structuralReady:false,nextStep:next?.id??null,readPolicy:'FULL_RECORD_REQUIRED',nextAction:'READ_FULL_RECORD_THEN_VERIFY'};
     return {status:next?'NEXT_STEP_AVAILABLE':'VALIDATION_REQUIRED',structuralReady:!!next,nextStep:next?.id??null};
   }
   if(stage==='audit')return {status:'VERIFY_AUTHORITY_AND_FULL_RECORD',structuralReady:false,
@@ -100,7 +100,7 @@ export function begin(repo,id,{compact=false}={}){
     const message=String(e.message);
     if(id===undefined&&message.startsWith('NO_HANDOFF'))return {status:'PLAN_REQUIRED',structuralReady:false,index:indexHint(repo)};
     if(message.startsWith('LEGACY_TASK'))return {status:'LEGACY_TASK',structuralReady:false,brief:readBrief(repo,id)};
-    if(message.startsWith('RECOVERY_REQUIRED')||message.startsWith('CHECKPOINT_WRITE_IN_PROGRESS'))return {status:message.split(':')[0],structuralReady:false,reason:message};
+    if(/^(RECOVERY_REQUIRED|CHECKPOINT_WRITE_IN_PROGRESS|CHECKPOINT_CHANGED):/.test(message))return {status:message.split(':')[0],structuralReady:false,reason:message};
     throw e;
   }
   const gate=gateResult('execute',s);

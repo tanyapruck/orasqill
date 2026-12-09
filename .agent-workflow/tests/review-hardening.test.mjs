@@ -12,6 +12,7 @@ import {changeLease,requireLease,recoverLock,inspectLock,withStateLock,getLease}
 import {executeValidation,evidenceStatus} from '../bin/evidence.mjs';
 import {withCheckpoint} from '../bin/checkpoint-transaction.mjs';
 import {contentManifest} from '../bin/content-manifest.mjs';
+import {sameWorkspace} from '../bin/common.mjs';
 import {runValidate} from '../bin/validate.mjs';
 import {runHost} from '../bin/host-workflow.mjs';
 const cli=fileURLToPath(new URL('../bin/orasqill.mjs',import.meta.url));
@@ -364,4 +365,88 @@ test('host refuses HIGH_RISK, stale checkpoint and source outside approved scope
   assert.match(f.record(r.receipt,code).stderr,/HOST_CHECKPOINT_CHANGED/);assert.equal(existsSync(f.file('unexpected.txt')),false);
   const n=JSON.parse(f.prepare().stdout);f.write('test/config.txt','outside');
   assert.match(f.record(n.receipt,code).stderr,/OUT_OF_SCOPE_CHANGES/);assert.equal(existsSync(f.file('unexpected.txt')),false);
+});
+
+test('workspace identity accepts native Windows path aliases and refuses distinct roots',t=>{
+  const f=fixture(t,true),other=fixture(t,true);
+  assert.equal(sameWorkspace(f.repo,other.repo),false);
+  assert.equal(sameWorkspace(f.repo,'relative'),false);
+  if(process.platform!=='win32')return;
+  f.start('--evidence-mode','bound','--lease-required','yes');
+  const alias=f.repo.replace(/^[a-z]:/i,m=>m[0]===m[0].toUpperCase()?m.toLowerCase():m.toUpperCase());
+  assert.equal(sameWorkspace(alias,f.repo),true);
+  for(const n of ['task.json','plan.json']){
+    const j=f.json(n);j.repo=alias;writeFileSync(f.state(n),JSON.stringify(j));
+  }
+  const a=changeLease(f.repo,'t1','acquire',{agent:'B',approvalRef:'fixture'});
+  const env={ORASQILL_LEASE_TOKEN:a.token};
+  const begin=f.invoke(['begin','t1','--compact'],env);assert.equal(begin.status,0,begin.stderr);
+  const val=f.invoke(['validate','run','t1','--accept','A1','--label','tests','--approvalref','fixture','--record','yes','--step','S1','--','node','-e','process.exit(0)'],env);
+  assert.equal(val.status,0,val.stderr);
+});
+test('bound scope exclusions refuse plan start before durable task creation',t=>{
+  const f=fixture(t,true);
+  f.write('src/components/SecretField.tsx','fixture');
+  execFileSync('git',['-C',f.repo,'add','src/components/SecretField.tsx'],{stdio:'ignore'});
+  execFileSync('git',['-C',f.repo,'-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','tracked fixture']);
+  assert.throws(()=>f.start('--evidence-mode','bound'),/BOUND_EVIDENCE_UNAVAILABLE: EXCLUDED_SCOPE_PATH/);
+  assert.equal(existsSync(f.state('task.json')),false);
+  assert.equal(existsSync(f.state('plan.json')),false);
+  f.start(); // reported evidence still supports this declared path scope
+  assert.equal(f.w('begin').structuralReady,true);
+});
+test('bound dirty excluded paths and mid-task excluded files block preflight',t=>{
+  const f=fixture(t,true);
+  f.write('local.token','fixture');
+  assert.throws(()=>f.start('--evidence-mode','bound'),/BOUND_EVIDENCE_UNAVAILABLE: SOURCE_FINGERPRINT_EXCLUDED/);
+  const h=hostFixture(t);
+  h.write('src/auth/token.ts','fixture');
+  assert.match(h.prepare().stderr,/BOUND_EVIDENCE_UNAVAILABLE: EXCLUDED_SCOPE_PATH/);
+  assert.equal(h.json('task.json').timeline,undefined);
+  const other=hostFixture(t);const r=JSON.parse(other.prepare().stdout);
+  other.write('src/auth/token.ts','fixture');
+  const blocked=other.record(r.receipt,"require('node:fs').writeFileSync('unexpected.txt','x')");
+  assert.equal(blocked.status,2);assert.match(blocked.stderr,/BOUND_EVIDENCE_UNAVAILABLE/);
+  assert.equal(existsSync(other.file('unexpected.txt')),false);
+});
+test('full record required identifies next action and completed steps lead to validation',t=>{
+  const f=fixture(t);f.start('--risk','HIGH_RISK');
+  const q=f.w('begin','t1','--compact');
+  assert.equal(q.status,'FULL_RECORD_REQUIRED');assert.equal(q.nextStep,'S1');
+  assert.equal(q.readPolicy,'FULL_RECORD_REQUIRED');assert.equal(q.nextAction,'READ_FULL_RECORD_THEN_VERIFY');
+  assert.equal(q.structuralReady,false);
+  f.p('step','t1','--step','S1','--evidence','fixture');
+  const r=f.invoke(['begin','t1','--compact']);assert.equal(r.status,3,r.stderr);
+  const v=JSON.parse(r.stdout);assert.equal(v.status,'VALIDATION_REQUIRED');assert.equal(v.nextStep,null);
+  assert.equal(v.readPolicy,'FULL_RECORD_REQUIRED');
+});
+test('combined validation rolls back a completed step when recording the check throws',t=>{
+  const f=fixture(t,true);f.start('--evidence-mode','bound');
+  const names=['task.json','plan.json','plan.md','handoff.md'],before=names.map(n=>readFileSync(f.state(n),'utf8'));
+  // Valid label length, but the suffix added to the check exceeds the ledger text limit.
+  assert.throws(()=>runValidate(['run','t1','--accept','A1','--label','x'.repeat(4000),'--approvalref','fixture','--record','yes','--step','S1','--','node','-e','process.exit(0)'],f.repo),/invalid option or value: --result/);
+  assert.deepEqual(names.map(n=>readFileSync(f.state(n),'utf8')),before);
+  assert.equal(f.json('plan.json').steps[0].status,'pending');assert.equal(f.json('plan.json').checks.length,0);
+});
+test('host atomic record rolls back both steps and check after a ledger failure',t=>{
+  const f=hostFixture(t),q=f.prepare();assert.equal(q.status,0,q.stderr);
+  const r=JSON.parse(q.stdout);f.write('src/main.js','const a=2;');
+  const names=['task.json','plan.json','plan.md','handoff.md'],before=names.map(n=>readFileSync(f.state(n),'utf8'));
+  const result=f.invoke(['host','record','t1','--receipt',r.receipt,'--step','S1','--validation-step','S2','--evidence','observed implementation','--accept','A1','--label','x'.repeat(4000),'--approvalref','fixture','--worker-stopped','yes','--','node','-e','process.exit(0)'],f.env);
+  assert.equal(result.status,2);assert.match(result.stderr,/invalid option or value: --result/);
+  assert.deepEqual(names.map(n=>readFileSync(f.state(n),'utf8')),before);
+});
+test('host test command that changes source records blocked and leaves both steps pending',t=>{
+  const f=hostFixture(t),q=f.prepare();assert.equal(q.status,0,q.stderr);
+  const r=JSON.parse(q.stdout);
+  const result=f.record(r.receipt,"require('node:fs').writeFileSync('src/main.js','const a=9;')");
+  assert.equal(result.status,1,result.stderr);
+  assert.equal(JSON.parse(result.stdout).status,'blocked');
+  const p=f.json('plan.json');assert.deepEqual(p.steps.map(s=>s.status),['pending','pending']);assert.equal(p.checks.at(-1).status,'blocked');
+});
+test('approval-required finding blocks host prepare and combined test execution',t=>{
+  const f=hostFixture(t),q=f.invoke(['plan','finding','t1','--description','new scope','--impact','change','--reason','required','--necessary','yes'],f.env);
+  assert.equal(q.status,0,q.stderr);assert.match(f.prepare().stderr,/HOST_FULL_WORKFLOW_REQUIRED/);
+  const result=f.invoke(['validate','run','t1','--accept','A1','--label','tests','--approvalref','fixture','--record','yes','--step','S1','--','node','-e',"require('node:fs').writeFileSync('unexpected.txt','x')"],f.env);
+  assert.equal(result.status,2);assert.match(result.stderr,/APPROVAL_REQUIRED/);assert.equal(existsSync(f.file('unexpected.txt')),false);
 });

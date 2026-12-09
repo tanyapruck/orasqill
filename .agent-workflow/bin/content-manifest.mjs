@@ -10,7 +10,7 @@ export function normalizeScope(scope){
   if(!Array.isArray(scope)||!scope.length||scope.length>100)throw Error('EXPLICIT_SCOPE_REQUIRED: 1-100 relative files/directories');
   return [...new Set(scope.map(x=>relativePath(x.replace(/\/$/,''))))].sort();
 }
-export function contentManifest(root,scope){
+export function contentManifest(root,scope,{namesOnly=false}={}){
   const roots=normalizeScope(scope),rows=new Map();
   let bytes=0;
   function visit(rel){
@@ -33,14 +33,15 @@ export function contentManifest(root,scope){
       return;
     }
     const file=guardedPath(root,rel);
-    const h=hashFile(file);
+    const h=namesOnly?{bytes:st.size}:hashFile(file);
+    if(namesOnly&&st.size>512*1024*1024)throw Error('UNSAFE_OR_OVERSIZED_FILE');
     bytes+=h.bytes;
     if(bytes>MAX_BYTES||rows.size>=MAX_FILES)throw Error('SCOPE_SIZE_LIMIT_EXCEEDED');
     rows.set(rel,{path:rel,kind:'file',...h});
   }
   for(const rel of roots)visit(rel);
   const entries=[...rows.values()].sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
-  return {schemaVersion:1,scope:roots,entries,bytes,fingerprint:digest(JSON.stringify(entries))};
+  return {schemaVersion:1,scope:roots,entries,bytes,fingerprint:namesOnly?null:digest(JSON.stringify(entries))};
 }
 export function manifestDiff(before,after){
   const a=new Map(before.entries.map(x=>[x.path,x])),b=new Map(after.entries.map(x=>[x.path,x]));
@@ -54,4 +55,9 @@ export function manifestDiff(before,after){
     else if(JSON.stringify(old)!==JSON.stringify(now))changes.push({path:p,change:'modified',before:old,after:now});
   }
   return changes;
+}
+
+export function assertBoundEvidenceReady(root,scope){
+  try{contentManifest(root,scope,{namesOnly:true});}
+  catch(e){throw Error('BOUND_EVIDENCE_UNAVAILABLE: '+String(e.message).split(':')[0]);}
 }

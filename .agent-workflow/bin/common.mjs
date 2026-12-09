@@ -27,6 +27,13 @@ export function projectRepo(cwd=process.cwd()){
   if(!st.isDirectory()||st.isSymbolicLink())throw Error('WORKSPACE_NOT_INITIALIZED: unsafe or missing .agent-workflow');
   return root;
 }
+export function sameWorkspace(a,b){
+  if(typeof a!=='string'||typeof b!=='string'||!path.isAbsolute(a)||!path.isAbsolute(b))return false;
+  try{
+    const canonical=p=>{const r=realpathSync.native(p);return process.platform==='win32'?r.replace(/^[A-Z]:/,m=>m.toLowerCase()):r;};
+    return canonical(a)===canonical(b);
+  }catch{return false;}
+}
 export const DEFAULT_REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const TEXT_LIMIT = 4000;

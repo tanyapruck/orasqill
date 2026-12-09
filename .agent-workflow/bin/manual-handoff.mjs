@@ -3,7 +3,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
 import {isDirectRun} from './cli-entry.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_REPO, projectRepo, ID, options, one, gitFacts, taskDir, readJSON, assertSafeFile, saveJSON, atomic, clean, bullets } from './common.mjs';
+import {DEFAULT_REPO, projectRepo, ID, options, one, gitFacts, taskDir, readJSON, assertSafeFile, saveJSON, atomic, clean, bullets,sameWorkspace} from './common.mjs';
 
 import {requireLease,getLease} from './state-control.mjs';
 import {withCheckpoint,readStable,assertNoTransaction} from './checkpoint-transaction.mjs';
@@ -56,7 +56,7 @@ function readPlan(repo, id, state) {
   const p=path.join(dir,'plan.json');
   if (!assertSafeFile(p)) {if(state.bindingVersion!==undefined)throw Error('APPROVAL_BINDING_MISSING: plan.json');return null;} // legacy handoffs
   const plan=readJSON(p);
-  if(plan.schemaVersion!==1 || plan.taskId!==id || path.resolve(plan.repo)!==path.resolve(repo) || (plan.git_backed??Boolean(plan.startBranch))!==(state.git_backed??Boolean(state.startBranch)) || plan.startBranch!==state.startBranch || !Array.isArray(plan.steps) || !Array.isArray(plan.findings)) throw Error('invalid locked plan identity');
+  if(plan.schemaVersion!==1 || plan.taskId!==id || !sameWorkspace(plan.repo,repo) || (plan.git_backed??Boolean(plan.startBranch))!==(state.git_backed??Boolean(state.startBranch)) || plan.startBranch!==state.startBranch || !Array.isArray(plan.steps) || !Array.isArray(plan.findings)) throw Error('invalid locked plan identity');
   assertApprovalBinding(state,plan);
   return plan;
 }
@@ -90,7 +90,7 @@ function finishGuard(repo,id,state) {
 function exportTask(repo,id) {
   const dir=taskDir(repo,id);
   const state=readJSON(path.join(dir,'task.json'));
-  if (state.schemaVersion!==1 || state.taskId!==id || path.resolve(state.repo)!==path.resolve(repo)) throw Error('task state mismatch');
+  if (state.schemaVersion!==1 || state.taskId!==id || !sameWorkspace(state.repo,repo)) throw Error('task state mismatch');
   const content=render(repo,id,state,gitFacts(repo));
   const out=path.join(dir,'handoff.md');
   atomic(out,content);
@@ -98,7 +98,7 @@ function exportTask(repo,id) {
 }
 export function assertResumable(repo,id,{allowPaused=false}={}) {
   const state=readJSON(path.join(taskDir(repo,id),'task.json'));
-  if(state.schemaVersion!==1||state.taskId!==id||path.resolve(state.repo)!==path.resolve(repo))throw Error('invalid task metadata');
+  if(state.schemaVersion!==1||state.taskId!==id||!sameWorkspace(state.repo,repo))throw Error('invalid task metadata');
   if(state.status!=='active'&&!(allowPaused&&state.status==='paused'))throw Error('TASK_NOT_RESUMABLE: '+state.status);
   const facts=gitFacts(repo);
   if((state.git_backed??Boolean(state.startBranch))!==facts.git_backed)throw Error('WORKSPACE_IDENTITY_CHANGED');
@@ -118,7 +118,7 @@ export function findCurrentTask(repo=DEFAULT_REPO) {
     assertNoTransaction(repo,item.name);
     if(!assertSafeFile(path.join(dir,'task.json'))) continue;
     const state=readJSON(path.join(dir,'task.json'));
-    if(state.schemaVersion!==1||state.taskId!==item.name||path.resolve(state.repo)!==path.resolve(repo)) throw Error('invalid task metadata');
+    if(state.schemaVersion!==1||state.taskId!==item.name||!sameWorkspace(state.repo,repo)) throw Error('invalid task metadata');
     let branch=state.startBranch;
     if(!branch){
       const snapshot=path.join(dir,'handoff.md');
@@ -264,7 +264,7 @@ export function run(argv, repo=DEFAULT_REPO) {
     if(args.length||!ID.test(id??''))throw Error('Usage: handoff timeline <task-id>');
     return readStable(repo,id,()=>{
       const state=readJSON(path.join(taskDir(repo,id),'task.json'));
-      if(state.taskId!==id||path.resolve(state.repo)!==path.resolve(repo))throw Error('task state mismatch');
+      if(state.taskId!==id||!sameWorkspace(state.repo,repo))throw Error('task state mismatch');
       return JSON.stringify({taskId:id,timeline:(state.timeline??[]).map(({agent,model,effort,at})=>({agent,model,effort,at})),notice:'Reported handoffs; not audit authority.'});
     });
   }
@@ -318,7 +318,7 @@ function runLocked(argv,repo) {
     saveJSON(stateFile,state);
     return exportTask(repo,id);
   }
-  if(state.taskId!==id||path.resolve(state.repo)!==path.resolve(repo))throw Error('task state mismatch');
+  if(state.taskId!==id||!sameWorkspace(state.repo,repo))throw Error('task state mismatch');
   if(['pause','activate','cancel','supersede'].includes(action)){
     const opts=options(arguments_,['--reason','--approvalref','--replacement']);
     const reason=one(opts,'--reason'),approvalRef=one(opts,'--approvalref');
