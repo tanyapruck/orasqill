@@ -252,6 +252,24 @@ test('unleased overlapping writer blocked and token file must be outside workspa
   f.p('start','other','--goal','Other','--step','Work','--accept','Pass','--allowed',process.platform==='win32'?'SRC':'src');
   assert.throws(()=>f.p('progress','other','--step','S1','--evidence','conflict'),/RESOURCE_RESERVED_BY/);
 });
+test('token output rejects native directory aliases into the workspace but accepts an outside sibling',t=>{
+  const f=fixture(t);f.start('--lease-required','yes');
+  const outside=f.repo+'-outside';mkdirSync(outside);t.after(()=>rmSync(outside,{recursive:true,force:true}));
+  const alias=path.join(outside,'inside');
+  symlinkSync(f.file('src'),alias,process.platform==='win32'?'junction':'dir');
+  const args=['lease','acquire','t1','--agent','A','--approvalref','fixture','--token-file'];
+  for(const parent of [f.repo,f.file('src'),alias]){
+    const denied=f.invoke([...args,path.join(parent,'private-lease.txt')]);
+    assert.equal(denied.status,2,denied.stderr);
+    assert.match(denied.stderr,/TOKEN_FILE_MUST_BE_OUTSIDE_WORKSPACE/);
+    assert.equal(existsSync(path.join(parent,'private-lease.txt')),false);
+    assert.equal(existsSync(f.state('lease.json')),false);
+  }
+  const tokenFile=path.join(outside,'private-lease.txt');
+  const ok=f.invoke([...args,tokenFile]);
+  assert.equal(ok.status,0,ok.stderr);assert.equal(JSON.parse(ok.stdout).token,undefined);
+  assert.ok(existsSync(tokenFile));
+});
 test('excluded scope path and oversized fingerprint fail safely',t=>{
   const f=fixture(t,true);
   f.write('src/logs/test.txt','fixture');assert.throws(()=>contentManifest(f.repo,['src']),/EXCLUDED_SCOPE_PATH: src\/logs/);

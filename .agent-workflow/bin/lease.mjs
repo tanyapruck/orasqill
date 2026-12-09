@@ -29,8 +29,12 @@ export function runLease(argv,repo=projectRepo()){
   try{
     if(tokenFile){
       if(!path.isAbsolute(tokenFile))throw Error('ABSOLUTE_HOST_TOKEN_FILE_REQUIRED');
-      filename=path.join(realpathSync(path.dirname(tokenFile)),path.basename(tokenFile));
-      const rel=path.relative(repo,filename);
+      // Resolve both sides with the same native filesystem API. Windows short
+      // paths, junctions and drive-letter spelling must not hide containment.
+      const root=realpathSync.native(repo);
+      const parent=realpathSync.native(path.dirname(tokenFile));
+      filename=path.join(parent,path.basename(tokenFile));
+      const rel=path.relative(root,parent);
       if(!rel.startsWith('..'+path.sep)&&rel!=='..'&&!path.isAbsolute(rel))throw Error('TOKEN_FILE_MUST_BE_OUTSIDE_WORKSPACE');
       fd=openSync(filename,'wx',0o600);
     }
