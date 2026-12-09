@@ -90,7 +90,7 @@ test('state mutex refuses an existing lock and removes only own lock',t=>{
 });
 
 import {executeValidation,evidenceStatus} from '../bin/evidence.mjs';
-import {contentManifest,manifestDiff} from '../bin/content-manifest.mjs';
+import {contentManifest,manifestDiff,digest} from '../bin/content-manifest.mjs';
 test('bound evidence rejects manual PASS, failed validation and stale scoped content',t=>{
   const repo=fixture(t);
   mkdirSync(path.join(repo,'src'));
@@ -200,6 +200,56 @@ test('snapshot diff and explicit restore preserve dirty files and reject stale p
   assert.equal(restored.restored,true);
   assert.equal(readFileSync(f,'utf8'),'original');
   assert.equal(readFileSync(path.join(repo,'src/new.txt'),'utf8'),'new');
+});
+test('snapshot skips forbidden subtrees before reading them and refuses forbidden restore',t=>{
+  const repo=fixture(t);
+  mkdirSync(path.join(repo,'src/private'),{recursive:true});
+  const allowed=path.join(repo,'src/a.txt'),denied=path.join(repo,'src/private/protected.txt');
+  writeFileSync(allowed,'original');writeFileSync(denied,'protected-original');
+  writeFileSync(path.join(repo,'src/private/.env'),'synthetic fixture');
+  runPlan(['start','recover','--goal','Scoped recovery','--step','Implement','--accept','Behavior','--allowed','src/','--forbidden',process.platform==='win32'?'SRC/PRIVATE/':'src/private/'],repo);
+  const snap=createSnapshot(repo,'recover');
+  assert.equal(snap.files,1);
+  const dir=path.join(repo,'.agent-workflow/state/recover/snapshots',snap.snapshotId);
+  assert.equal(existsSync(path.join(dir,'files/src/private')),false);
+  const stored=JSON.parse(readFileSync(path.join(dir,'manifest.json'),'utf8'));
+  assert.ok(stored.manifest.entries.every(r=>!r.path.startsWith('src/private')));
+  writeFileSync(allowed,'dirty');writeFileSync(denied,'protected-new');
+  const preview=previewSnapshot(repo,'recover',snap.snapshotId);
+  assert.deepEqual(preview.changes.map(r=>r.path),['src/a.txt']);
+  const args={expectedFingerprint:preview.currentFingerprint,approvalRef:'owner',writerStopped:'yes'};
+  assert.throws(()=>restoreSnapshotFile(repo,'recover',snap.snapshotId,{...args,file:'src/private/protected.txt'}),/SNAPSHOT_FORBIDDEN_OR_OUTSIDE_SCOPE/);
+  assert.throws(()=>restoreSnapshotFile(repo,'recover',snap.snapshotId,{...args,file:'outside.txt'}),/SNAPSHOT_FORBIDDEN_OR_OUTSIDE_SCOPE/);
+  assert.equal(existsSync(path.join(dir,'restores')),false);
+  assert.equal(readFileSync(denied,'utf8'),'protected-new');
+  assert.equal(restoreSnapshotFile(repo,'recover',snap.snapshotId,{...args,file:'src/a.txt'}).restored,true);
+  assert.equal(readFileSync(allowed,'utf8'),'original');
+  assert.equal(readFileSync(denied,'utf8'),'protected-new');
+});
+test('legacy snapshot containing forbidden entries is rejected without opening backup bytes',t=>{
+  const repo=fixture(t);mkdirSync(path.join(repo,'src/private'),{recursive:true});
+  const f=path.join(repo,'src/a.txt');writeFileSync(f,'original');
+  runPlan(['start','recover','--goal','Scoped recovery','--step','Implement','--accept','Behavior','--allowed','src/','--forbidden','src/private/'],repo);
+  const snap=createSnapshot(repo,'recover');
+  const mf=path.join(repo,'.agent-workflow/state/recover/snapshots',snap.snapshotId,'manifest.json');
+  const m=JSON.parse(readFileSync(mf,'utf8'));
+  m.manifest.entries.push({path:'src/private/protected.txt',kind:'file',bytes:1,sha256:'0'.repeat(64)});
+  m.manifest.fingerprint=digest(JSON.stringify(m.manifest.entries));
+  writeFileSync(mf,JSON.stringify(m));writeFileSync(f,'dirty');
+  assert.throws(()=>previewSnapshot(repo,'recover',snap.snapshotId),/SNAPSHOT_FORBIDDEN_OR_OUTSIDE_SCOPE/);
+  assert.throws(()=>restoreSnapshotFile(repo,'recover',snap.snapshotId,{file:'src/a.txt',expectedFingerprint:'0'.repeat(64),approvalRef:'owner',writerStopped:'yes'}),/SNAPSHOT_FORBIDDEN_OR_OUTSIDE_SCOPE/);
+  assert.equal(readFileSync(f,'utf8'),'dirty');
+});
+test('snapshot rejects changed approval binding and empty allowed-minus-forbidden scope',t=>{
+  const repo=fixture(t);mkdirSync(path.join(repo,'src'));writeFileSync(path.join(repo,'src/a.txt'),'fixture');
+  plan(repo,'recover');
+  const taskFile=path.join(repo,'.agent-workflow/state/recover/task.json');
+  const task=JSON.parse(readFileSync(taskFile,'utf8'));task.forbidden=[];
+  writeFileSync(taskFile,JSON.stringify(task));
+  assert.throws(()=>createSnapshot(repo,'recover'),/APPROVED_PLAN_CHANGED/);
+  assert.equal(existsSync(path.join(repo,'.agent-workflow/state/recover/snapshots')),false);
+  runPlan(['start','empty','--goal','Synthetic','--step','Implement','--accept','Behavior','--allowed','src/','--forbidden','src/'],repo);
+  assert.throws(()=>createSnapshot(repo,'empty'),/SNAPSHOT_SCOPE_EMPTY/);
 });
 test('portable identity distinguishes copies from a moved workspace and preserves checkpoint history',t=>{
   const base=fixture(t),original=path.join(base,'original'),moved=path.join(base,'moved');

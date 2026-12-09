@@ -10,11 +10,17 @@ export function normalizeScope(scope){
   if(!Array.isArray(scope)||!scope.length||scope.length>100)throw Error('EXPLICIT_SCOPE_REQUIRED: 1-100 relative files/directories');
   return [...new Set(scope.map(x=>relativePath(x.replace(/\/$/,''))))].sort();
 }
-export function contentManifest(root,scope,{namesOnly=false}={}){
+// Optional explicit exclusions apply before any filesystem access to a forbidden subtree.
+export function contentManifest(root,scope,{namesOnly=false,forbidden=[]}={}){
   const roots=normalizeScope(scope),rows=new Map();
+  if(!Array.isArray(forbidden))throw Error('INVALID_FORBIDDEN_SCOPE');
+  const denied=forbidden.length?normalizeScope(forbidden):[];
+  const key=p=>process.platform==='win32'?p.toLowerCase():p;
+  const excludedByScope=rel=>denied.some(d=>key(rel)===key(d)||key(rel).startsWith(key(d)+'/'));
+  if(roots.every(excludedByScope))throw Error('SNAPSHOT_SCOPE_EMPTY');
   let bytes=0;
   function visit(rel){
-    if(rows.has(rel))return;
+    if(rows.has(rel)||excludedByScope(rel))return;
     if(rel.split('/').some(excluded))throw Error('EXCLUDED_SCOPE_PATH: '+rel);
     const p=path.join(root,...rel.split('/'));
     const st=statMaybe(p);

@@ -8,3 +8,5 @@ Use only the helper needed for the active task. For details and syntax, see `.ag
 - Recovery: preview first, inspect scope and backups, stop writers and get explicit owner approval before restore, relocation or upgrade apply/rollback. No automatic file deletion, permission grants, provider launch, skill installation or global updates.
 
 For session entry, shared/project roots, legacy diagnostics, sync conflicts, reusable lessons, context deltas and change-impact checks, read [session-reliability.md](session-reliability.md) only when relevant.
+
+Snapshot/restore: use explicit allowed paths minus forbidden subtrees. Legacy snapshots with forbidden/outside entries are rejected; do not manually bypass the check. Verify original approval and current scope before any restore.
