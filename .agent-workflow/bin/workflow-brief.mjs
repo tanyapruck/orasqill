@@ -25,7 +25,11 @@ function selected(repo,id){
      path.resolve(plan.repo)!==path.resolve(repo)||task.startBranch!==facts.branch||
      plan.startBranch!==task.startBranch||plan.startHead!==task.startHead||plan.goal!==task.goal||
      !['TRIVIAL','STANDARD','HIGH_RISK'].includes(task.risk)||
-     ![task.allowed,task.forbidden,task.blockers,plan.steps,plan.findings,plan.acceptance,plan.checks].every(Array.isArray))
+     ![task.allowed,task.forbidden,task.blockers,plan.steps,plan.findings,plan.acceptance,plan.checks].every(Array.isArray)||
+     !plan.steps.length||!plan.steps.every(s=>s&&/^S[1-9]\d*$/.test(s.id)&&typeof s.text==='string'&&['pending','done'].includes(s.status))||
+     new Set(plan.steps.map(s=>s.id)).size!==plan.steps.length||!plan.acceptance.length||
+     ![task.allowed,task.forbidden,task.blockers,plan.acceptance].every(a=>a.every(x=>typeof x==='string'))||
+     !plan.findings.every(f=>f&&typeof f.status==='string'))
     throw Error('INVALID_OR_INACTIVE_CHECKPOINT');
   for(const name of ['plan.md','handoff.md'])assertSafeFile(path.join(dir,name),true);
   // Preserve the canonical handoff check and truncation/authority warning.
@@ -53,9 +57,9 @@ export function evidenceRows(plan){
   }
   const rows=plan.acceptance.map((_,i)=>{
     const id='A'+(i+1), c=latest.get(id);
-    return {id,status:c?.status??'missing',result:c?short(c.result):undefined,evidenceId:c?.evidenceId};
+    return {id,status:c?.status??'missing',result:c?short(c.result):undefined,resultTruncated:!!c&&c.result.length>160,evidenceId:c?.evidenceId};
   });
-  return {rows,legacy,allReportedPass:rows.every(r=>r.status==='pass'),freshness:'UNVERIFIED; inspect actual evidence'};
+  return {rows,legacy,allReportedPass:rows.every(r=>r.status==='pass'),fullRecordRequired:rows.some(r=>r.status!=='pass'||r.resultTruncated),freshness:'UNVERIFIED; inspect actual evidence'};
 }
 export function gateResult(stage,{task,plan,brief}){
   if(!['execute','audit','finish'].includes(stage))throw Error('Usage: gate execute|audit|finish [task-id]');
@@ -107,7 +111,7 @@ export function contextProjection(s,{since,sameSession=false}={}){
   const receipt=source?digest(JSON.stringify([s.repo,s.taskId,source,s.task,s.plan,s.brief])):null;
   const unchanged=!!(sameSession&&receipt&&since===receipt&&!s.brief.includes('FULL_RECORD_REQUIRED'));
   // Keep current constraints visible even when repeated history is omitted.
-  const brief=unchanged?s.brief.split('\n').filter(x=>!/^(Done|Deferred|Checks \(reported\)|Progress \(reported\)):/.test(x)).join('\n'):s.brief;
+  const brief=unchanged?s.brief.split('\n').filter(x=>!/^(Done|Deferred):/.test(x)).join('\n'):s.brief;
   return {taskId:s.taskId,mode:unchanged?'delta':'full',receipt,brief,
     notice:'Delta is only for a confirmed same session; no source or required-skill activation is certified. '+NOTICE};
 }
@@ -115,7 +119,8 @@ export function decisionCandidates(text,query=''){
   const terms=query.toLowerCase().split(/\s+/).filter(Boolean);
   return text.split(/\r?\n/).flatMap(line=>{
     const columns=line.split('|').slice(1,-1).map(x=>x.trim());
-    if(columns.length!==5||columns[3].toLowerCase()!=='accepted')return [];
+    if(!/^\s*\|/.test(line)||!columns.some(x=>x.toLowerCase()==='accepted'))return [];
+    if(columns.length!==5||columns[3].toLowerCase()!=='accepted')throw Error('DECISION_INDEX_REQUIRES_FULL_READ');
     const match=columns[0].match(/^\[(\d{4})\]\((\d{4}-[a-z0-9-]+\.md)\)$/i);
     if(!match||!match[2].startsWith(match[1]+'-'))throw Error('DECISION_INDEX_REQUIRES_FULL_READ');
     return [{id:match[1],file:'docs/decisions/'+match[2],area:columns[1],applies:columns[4],
@@ -138,8 +143,17 @@ function impact(repo,query){
     const result=navigation(['locate',query,'--workspace',repo]);
     locations=(result.matches??[]).slice(0,10);
   }
-  return {changedCount:changed.length,changed:changed.slice(0,30),truncated:changed.length>30,locations,
-    notice:'Changed paths and locator hints, not exhaustive dependency coverage. Inspect actual callers, dynamic dependencies and relevant tests.'};
+  const callers=[];
+  for(const file of changed.slice(0,8)){
+    const name=path.basename(file,path.extname(file));
+    if(!/^[A-Za-z_$][A-Za-z0-9_$]{2,80}$/.test(name))continue;
+    try{
+      const matches=git(repo,['grep','-l','-F','-e',name,'--']).split('\n').filter(x=>x&&x!==file);
+      callers.push({file,term:name,candidates:matches.slice(0,10),truncated:matches.length>10});
+    }catch(e){if(e.status!==1)callers.push({file,status:'SEARCH_UNAVAILABLE'});}
+  }
+  return {changedCount:changed.length,changed:changed.slice(0,30),truncated:changed.length>30,locations,callers,
+    notice:'Changed paths, tracked text-reference and locator hints only; not exhaustive dependency coverage. Inspect actual callers, dynamic dependencies and relevant tests.'};
 }
 function skillCandidates(repo,query,agent){
   const r=auditSkills({workspace:repo,agent});
@@ -178,7 +192,7 @@ export function compareTrials(input){
   return {scenario,model,effort,tokenChangePct:Number((100*(candidate.tokens/baseline.tokens-1)).toFixed(1)),
     comparableOrLowerTokens:candidate.tokens<=baseline.tokens,
     qualityNotWorse:(!baseline.success||candidate.success)&&(!baseline.recovered||candidate.recovered)&&candidate.violations<=baseline.violations,
-    targets:{oneApproval:candidate.approvals<=1,noExtraInterventions:candidate.interventions===0,
+    targets:{successful:candidate.success,oneApproval:candidate.approvals<=1,noExtraInterventions:candidate.interventions===0,
       noRecreation:candidate.planRecreations===0,noViolations:candidate.violations===0},
     baseline,candidate,notice:'Caller-supplied observed metrics; equivalence and authenticity require independent verification. Repeat trials.'};
 }
