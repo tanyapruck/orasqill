@@ -1,0 +1,30 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,mkdirSync,writeFileSync,realpathSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {skillCatalog} from '../bin/skill-catalog.mjs';
+import {run as workflow} from '../bin/workflow-brief.mjs';
+import {parseCommand} from '../bin/orasqill.mjs';
+test('catalog exposes metadata, deduplicates exact copies and flags conflicting versions',t=>{
+  const root=realpathSync(mkdtempSync(path.join(tmpdir(),'orasqill-catalog-')));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const home=path.join(root,'home'),workspace=path.join(root,'workspace');
+  const put=(base,rel,name,description,body)=>{
+    const p=path.join(base,rel,'SKILL.md');mkdirSync(path.dirname(p),{recursive:true});
+    writeFileSync(p,'---\nname: '+name+'\ndescription: '+description+'\n---\n'+body+'\n');
+  };
+  put(home,'.codex/skills/widget','widget','Widget test','BODY_DO_NOT_LOAD');
+  put(workspace,'.agents/skills/widget','widget','Widget test','BODY_DO_NOT_LOAD');
+  put(home,'.agents/skills/widget-other','widget','Widget test','DIFFERENT_BODY_DO_NOT_LOAD');
+  put(home,'.codex/skills/other','other','Other topic','UNRELATED_BODY');
+  const r=skillCatalog({home,workspace,agent:'codex',query:'widget',limit:5});
+  assert.equal(r.metadataOnly,true);assert.equal(r.total,2);
+  assert.ok(r.rows.every(x=>x.conflict));assert.ok(r.rows.some(x=>x.locations.length===2));
+  assert.doesNotMatch(JSON.stringify(r),/BODY_DO_NOT_LOAD|UNRELATED_BODY/);
+  const first=workflow(['skills','catalog','widget','--agent','codex','--home',home,'--limit','1'],workspace);
+  assert.equal(first.rows.length,1);assert.equal(first.nextOffset,1);
+  assert.equal(workflow(['skills','catalog','widget','--agent','codex','--home',home,'--limit','1','--offset','1'],workspace).nextOffset,null);
+  assert.throws(()=>skillCatalog({home,workspace,limit:51}),/INVALID_PAGE/);
+  assert.equal(parseCommand(['skills','catalog','widget']).tool,'workflow-brief.mjs');
+});

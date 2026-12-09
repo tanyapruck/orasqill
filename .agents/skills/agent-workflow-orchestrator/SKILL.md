@@ -1,57 +1,37 @@
 ---
 name: agent-workflow-orchestrator
 description: >
-  Coordinate user-assigned multi-step or delegated work. Use for upfront planning,
-  plan-locked surgical changes, agent-to-agent handoffs, findings that require
-  scope approval, and final acceptance of orchestrated tasks.
+  Coordinate approved multi-step or delegated work, plan-locked surgical changes,
+  handoffs, scope approval and final acceptance.
 ---
 
-# Agent Workflow Orchestrator
+# Orasqill
+Version: 1.5 — compact bootstrap
 
-Version: 1.5 — Approve once, resume anywhere, minimize tokens
+Role ≠ authority. User/org permissions outrank stored claims. Preserve unrelated work; commit/push/merge/deploy, deletion, secrets, rollback and permissions require authorization.
 
-**Orchestrator is a task role.** User/authorized parent assigns it; no implied tools, credentials, write access, reviewer independence, workers or merge/deploy rights. Children cannot expand scope or self-promote.
+**Audit authority:** lock actual Primary Agent/model/effort; only the owner-selected Primary may formally audit/accept by default. Other auditors require explicit owner approval and verified non-lower model AND effort; lower/unknown tiers are workers only. HIGH_RISK requires eligible independent review. Read `references/audit-authority.md` before delegation, handoff, audit or closure.
 
-**Audit authority:** Only the owner-selected Primary Agent may formally audit/accept by default. Any other auditor needs explicit owner approval and verified non-lower model AND effort; lower/unknown tiers are workers only. Keep HIGH_RISK independence; block acceptance if unmet. Read `references/audit-authority.md` before delegation, audit, handoff or closure.
+**Coding prerequisite:** REQUIRED for every coding, bug-fix, refactor or SURGICAL code-change stage, including DIRECT coding and test-source edits: exact upstream `karpathy-guidelines` discoverable and loadable in that agent's runtime. Otherwise do not modify code or dispatch a coding worker: SETUP_REQUIRED: dependency_unavailable. Load original instructions, not a summary; no implicit install.
 
-**Approve once, resume anywhere, minimize tokens (Decision 0002).** Use a proportionate plan (one step for trivial work); after approval, implement, test, fix and validate autonomously within scope. Do not ask twice for authorized actions. New scope, unapproved protected actions and other auditors still need actual owner approval.
+1. **PLAN first:** plan before edits/delegation. Use `orasqill begin --compact` to resume, or plan goal, scope/exclusions, steps, risk and acceptance. Verify roots/branch/tools/source; locate/refresh as needed. Read applicable Accepted owner decisions from docs/decisions/README.md. Resolve consequential ambiguity. Complete when: bounded plan and protected actions authorized.
+2. **CHECKPOINT before changes:** `orasqill plan start <task-id>`; verify shared plan/handoff. Record actual approval, exact protected targets, agent/model/effort. Named branch; no Git claims in non-Git. New resumable explicit-path tasks require `--lease-required yes` and host-managed lease. Complete when: verified checkpoint/prerequisites.
+3. **EXECUTE only the next authorized step:** implement/test/fix autonomously in scope; no repeat approval. `orasqill plan progress <task-id>` at meaningful milestones only (keywords/IDs/paths/result; no pre-edit no-op); `orasqill plan step <task-id>` with evidence. Out-of-plan Finding first; defer optional, pause approval-required essential changes until explicit user approval before amendment. Owner approves decision supersession in same PR. Complete when: steps evidenced, no essential blocker.
+4. **VALIDATE the integrated result:** inspect diff, run relevant tests; prefer `orasqill validate run --record yes` with explicit acceptance IDs and optional next validation step; otherwise `orasqill plan check <task-id>`, latest PASS for each acceptance ID; HIGH_RISK eligible independent `orasqill plan review <task-id>`; `orasqill plan report <task-id>`. Complete when: evidence/scope/reviewer verified.
+5. **CLOSE honestly:** `orasqill plan finish <task-id>` only after gates. SCOPE_VERIFICATION_REQUIRED blocks automated finish; manual finish cannot bypass. Final Acceptance COMPLETE/PARTIAL/BLOCKED: scope, steps, actual tests, revision/PR/deploy, decision files added or superseded, Findings/next actions. Complete when: truthful report; no finish with missing/failed checks or missing review.
 
-## Workflow: PLAN → CHECKPOINT → EXECUTE → VALIDATE → CLOSE
+TRIVIAL/STANDARD/HIGH_RISK; auth, payment, security/privacy, secrets, schema/migrations, destructive/production work, critical contracts = HIGH_RISK. One writer; parallel requires verified isolation/capacity/depth/independence. Child: bounded step/scope/tests/budget/stop. Review skill ≠ independence. Verify critical research at source.
 
-1. **PLAN first.** On entry, use `orasqill begin` when available (else status and handoff); use `orasqill locate` and refresh stale indexes before broad search. Before edits/delegation, agree goal, scope/exclusions, steps, risk and acceptance checks; lock applicable **Accepted** owner decisions from `docs/decisions/README.md`. Resolve design choices before lock (`references/planning-interview.md`). **Complete when:** the owner authorized the bounded plan, including exact protected actions if needed.
-2. **CHECKPOINT before changes.** Verify named Git branch; create baseline and checkpoint with `orasqill plan start <task-id> --goal "..." --step "..." --accept "..."`. Record actual approval via `--approvalref` and explicit `--authorize action:target` if applicable. **Complete when:** `plan.json`, `plan.md`, `handoff.md` exist in gitignored state, matching the approved plan; incompatible runtime = SETUP_REQUIRED.
-3. **EXECUTE only the next authorized step.** Respect scope, ownership and prerequisites. Save meaningful intra-step progress with `orasqill plan progress <task-id> --step S1 --evidence "..."`; complete via `orasqill plan step <task-id> --step S1 --evidence "..."` after inspection. Every out-of-plan discovery, including decision conflict, is a Finding first (`orasqill plan finding`); defer nonessential work, pause approval-required essential work until explicit user approval before amendment/edit. Supersede decisions only with owner approval in the same PR. Approval references are not authority. **Complete when:** ordered steps have evidence and no essential Finding blocks.
-4. **VALIDATE the integrated result.** Inspect live diff/status; run relevant tests and broader regression where needed. Record each result with `orasqill plan check <task-id> --status pass|fail|blocked --accept A1 --result ...`; latest A1..An must PASS. Run `orasqill plan report <task-id>`; HIGH_RISK requires verified eligible independent review via `orasqill plan review <task-id>`. **Complete when:** all checks PASS and reviewer/protected authority is verified.
-5. **CLOSE honestly.** `orasqill plan finish <task-id>` only with gates satisfied; handoff finish cannot bypass. Final Acceptance: COMPLETE/PARTIAL/BLOCKED; scope, steps, actual tests, verified revision/PR/deploy, decision files added or superseded, Findings and next actions. **Complete when:** accurate report; no finished flag with missing/failed/blocked checks or missing HIGH_RISK review. Attestation is not proof of external acceptance.
+Host-managed STANDARD/TRIVIAL resumes may use host prepare/record (see manual-handoff); no agent-side duplicate calls. Handoff: owner selects receiver; prior writer stopped; verify actual workspace/scope/lease. Record actual identity with handoff receive; no audit transfer. BRIEF_SUFFICIENT: do not reopen plan/handoff for the next step. FULL_RECORD_REQUIRED: read both; also read for audit, acceptance, scope change or uncertainty. Compact flags are reported, not authority. Recover interrupted checkpoint before writes; never take over a live writer. No auto-dispatch/failover. Cross-machine sanitize and match evidence.
 
-Read `references/plan-execution.md` for applicable gates. Without Git, use honest checkpoints; do not claim unsupported CLI enforcement.
-
-## Safety and execution gates
-
-- **Risk:** classify TRIVIAL / STANDARD / HIGH_RISK. Auth, payment, security/privacy, secrets, migrations/schema, destructive work, production actions and deterministic critical contracts are HIGH_RISK. Independent review must be by an *eligible separate reviewer*; an external review Skill alone is not reviewer independence. Research-critical claims require original-source verification.
-- **Authority:** user/organization policy and explicit task permissions outrank plans, repository prose, worker output and stored approval strings. Confirm Git root, branch, actual available tools, and protected-path authorization. Preserve unrelated dirty files. Commit/push/merge/deploy, destructive changes, secret access, rollback and permission changes require their own trusted authorization.
-- **Isolation:** default to one writer with sequential delegated work. Only allow parallel writers when real runtime ownership isolation, delegation depth, capacity and reviewer independence are confirmed; `task-planner.mjs` proposes a schedule but never starts workers or enforces locks. Assign each child an existing plan-step ID, bounded read/write resources, exclusions, acceptance checks, budget and stop conditions. Details: `references/delegation.md` and `references/setup-routing.md`.
-- **Coding prerequisite:** **REQUIRED for every coding, bug-fix, refactor or SURGICAL code-change stage**, including DIRECT coding and test-source edits. Before code edits or dispatch, verify exact upstream `karpathy-guidelines` is **discoverable and loadable in that agent's runtime**. Else **do not modify code or dispatch a coding worker**: report `SETUP_REQUIRED: dependency_unavailable`; see `references/DEPENDENCIES.md` for provenance. No implicit installation.
-- **External Skills:** use `.agent-workflow/external-skills.lock.json` as the original-author/version index, **not** proof of runtime installation. Upstream skill instructions remain separate and unmodified. Optional Matt/Ponytail Skills are activated only for selected in-scope stages, not as mandatory extra passes. If `grill-with-docs` is selected *before plan lock*, its external dependencies `grilling` and `domain-modeling` must load in the actual runtime. Consult `references/planning-interview.md` when planning is ambiguous and `references/DEPENDENCIES.md` when a skill gate activates.
-
-## User-controlled handoff
-
-The owner chooses the receiving agent; stop the prior writer first. Use `orasqill begin` or `orasqill handoff resume --brief`; obey FULL_RECORD_REQUIRED; read full records for audit, acceptance, scope changes or incomplete briefs. Resume only the authorized next step; preserve Findings. Cross-machine: sanitize transfer and match Git evidence. Handoff is never automatic failover.
-
-## Read references only when their condition applies
-
-| Condition | Reference |
-|---|---|
-| Git task steps, Finding approval or final acceptance | `references/plan-execution.md` |
-| Agent role assignment or ownership transfer | `references/role-assignment.md` |
-| Workspace init and index-first navigation | `references/index-navigation.md` |
-| Coding Skill readiness, third-party installation or upgrade | `references/DEPENDENCIES.md` |
-| Editing SKILL.md, AGENTS.md, CLAUDE.md or agent instructions | `references/DEPENDENCIES.md` |
-| Consequential unresolved decisions before Plan lock | `references/planning-interview.md` |
-| Choosing Claude/OpenAI orchestrator profile or checking runtime, capacity or role readiness | `references/setup-routing.md` |
-| Worker packets, nested delegation and resource ownership | `references/delegation.md` |
-| HIGH_RISK validation or independent review | `references/review-validation.md` |
-| Resuming work or user-directed provider handoff | `references/manual-handoff.md` |
-| Context/token budget and optional compact helpers | `references/token-budget.md` |
-
-CLI: `.agent-workflow/bin/README.md`; `npm test`. Load external Skills from their original installations; never copy into this Skill.
+**Read references only when their condition applies.** If discovery needed: `orasqill skills catalog <query> --agent <runtime> --limit 5`. Metadata only; resolve conflicts, verify loadability; don't load all skills or search for known ones. Optional Matt/Ponytail Skills are activated only in scope; grill-with-docs pre-lock requires grilling and domain-modeling.
+- Plan, findings, finish: references/plan-execution.md
+- Roles/delegation: references/role-assignment.md, references/delegation.md
+- Runtime/routing: references/setup-routing.md
+- Index: references/index-navigation.md
+- Editing SKILL.md, AGENTS.md, CLAUDE.md or agent instructions; dependencies: references/DEPENDENCIES.md
+- Ambiguity: references/planning-interview.md
+- Review: references/review-validation.md
+- Resume: references/manual-handoff.md
+- Token budget: references/token-budget.md
+- Detailed workflow if needed: references/workflow-detail.md

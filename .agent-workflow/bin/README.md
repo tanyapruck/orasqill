@@ -56,3 +56,9 @@ Optional `plan start` / `handoff start` provenance: all of `--primary-agent`, `-
 - `orasqill benchmark [task-id]`, `orasqill benchmark compare metrics.json` — actual byte sizes or caller-provided observed comparative metrics, not invented token estimates.
 
 Use only relevant helpers. See `docs/command-reference.md` for limits and examples.
+
+Recovery: use `plan recover` after verified stopped-writer/lock/lease recovery. Record actual identity with `handoff receive`; `handoff timeline` lists history. `begin` shows latest identity and fencing status only; no authority granted. See the command reference.
+
+`orasqill skills catalog [query] --agent <runtime> --limit 5 --offset 0`: metadata-only discovery, not activation or permission. Read only the original selected Skill.
+
+`orasqill begin --compact [task-id]` returns keyword/Boolean JSON for ordinary resumes. Full records remain mandatory for HIGH_RISK, audit, acceptance, scope change, uncertainty and incomplete briefs. See command reference.

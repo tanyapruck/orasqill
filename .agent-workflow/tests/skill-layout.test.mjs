@@ -118,7 +118,7 @@ test('frontmatter describes orchestration triggers instead of listing vendor int
 });
 
 test('core is progressively disclosed but never hides plan, approval or high-risk gates',()=>{
-  assert.ok(skill.length<8500,'always-read SKILL.md should remain below 8.5KB');
+  assert.ok(skill.length<5200,'always-read compact SKILL.md should remain below 5.2K characters');
   for(const phase of ['PLAN first','CHECKPOINT before changes','EXECUTE only the next authorized step','VALIDATE the integrated result','CLOSE honestly']) {
     assert.ok(skill.includes(phase),`missing lifecycle phase ${phase}`);
   }
