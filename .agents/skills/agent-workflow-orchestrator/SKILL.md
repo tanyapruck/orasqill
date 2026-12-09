@@ -8,25 +8,23 @@ description: >
 
 # Agent Workflow Orchestrator
 
-Version: 1.4 — Plan-locked, provider-neutral orchestration with audit authority
+Version: 1.5 — Approve once, resume anywhere, minimize tokens
 
 **Orchestrator is a task role.** User/authorized parent assigns it; no implied tools, credentials, write access, reviewer independence, workers or merge/deploy rights. Children cannot expand scope or self-promote.
 
 **Audit authority:** Only the owner-selected Primary Agent may formally audit/accept by default. Any other auditor needs explicit owner approval and verified non-lower model AND effort; lower/unknown tiers are workers only. Keep HIGH_RISK independence; block acceptance if unmet. Read `references/audit-authority.md` before delegation, audit, handoff or closure.
 
+**Approve once, resume anywhere, minimize tokens (Decision 0002).** Use a proportionate plan (one step for trivial work); after approval, implement, test, fix and validate autonomously within scope. Do not ask twice for authorized actions. New scope, unapproved protected actions and other auditors still need actual owner approval.
+
 ## Workflow: PLAN → CHECKPOINT → EXECUTE → VALIDATE → CLOSE
 
-1. **PLAN first.** Before broad source search, use `orasqill status`/`orasqill locate`; refresh stale indexes and verify live code (`references/index-navigation.md`). Before implementation or delegation, present the authorized goal, included and excluded scope, ordered steps, risks, acceptance conditions and final checks. Before product/UI/copy work, lock applicable **Accepted** owner decisions from `docs/decisions/README.md` into the plan. Resolve design choices before lock; see `references/planning-interview.md`. **Complete when:** the plan has clear bounded steps and sufficient user authorization; protected actions still need their separate approvals.
-2. **CHECKPOINT before changes.** In a Git-backed task, verify a named branch and create the baseline and local checkpoint:
+1. **PLAN first.** On entry, use `orasqill begin` when available (else status and handoff); use `orasqill locate` and refresh stale indexes before broad search. Before edits/delegation, agree goal, scope/exclusions, steps, risk and acceptance checks; lock applicable **Accepted** decisions from `docs/decisions/README.md`. Resolve design choices before lock (`references/planning-interview.md`). **Complete when:** the owner authorized the bounded plan, including exact protected actions if needed.
+2. **CHECKPOINT before changes.** Verify named Git branch; create baseline and checkpoint with `orasqill plan start <task-id> --goal "..." --step "..." --accept "..."`. Record actual approval via `--approvalref` and explicit `--authorize action:target` if applicable. **Complete when:** `plan.json`, `plan.md`, `handoff.md` exist in gitignored state, matching the approved plan; incompatible runtime = SETUP_REQUIRED.
+3. **EXECUTE only the next authorized step.** Respect scope, ownership and prerequisites. Save meaningful intra-step progress with `orasqill plan progress <task-id> --step S1 --evidence "..."`; complete via `orasqill plan step <task-id> --step S1 --evidence "..."` after inspection. Every out-of-plan discovery, including decision conflict, is a Finding first (`orasqill plan finding`); defer nonessential work, pause essential work until explicit approval before amendment/edit. Supersede decisions only with owner approval in the same PR. Approval references are not authority. **Complete when:** ordered steps have evidence and no essential Finding blocks.
+4. **VALIDATE integrated results.** Inspect live diff/status; run relevant tests and broader regression where needed. Record each result with `orasqill plan check <task-id> --status pass|fail|blocked --accept A1 --result ...`; latest A1..An must PASS. Run `orasqill plan report <task-id>`; HIGH_RISK requires verified eligible independent review via `orasqill plan review <task-id>`. **Complete when:** all checks PASS and reviewer/protected authority is verified.
+5. **CLOSE honestly.** `orasqill plan finish <task-id>` only with gates satisfied; handoff finish cannot bypass. Final Acceptance: COMPLETE/PARTIAL/BLOCKED; scope, steps, actual tests, verified revision/PR/deploy, decision files added or superseded, Findings and next actions. **Complete when:** accurate report; no finished flag with missing/failed/blocked checks or missing HIGH_RISK review. Attestation is not proof of external acceptance.
 
-   `orasqill plan start <task-id> --goal "..." --step "..." --accept "..."`
-
-   Verify success and keep `.agent-workflow/state/` gitignored. **Complete when:** `plan.json`, `plan.md` and `handoff.md` exist locally and the baseline corresponds to the agreed goal. An unconfirmed or incompatible runtime is `SETUP_REQUIRED`, not permission to improvise.
-3. **EXECUTE only the next authorized step.** Respect scope, resource ownership and prerequisites. Record completed steps with `orasqill plan step <task-id> --step S1 --evidence "..."` after inspecting actual results. Record every out-of-plan discovery, including Accepted-decision conflicts, as a Finding first using `orasqill plan finding`. Supersede only with owner approval; document lasting decisions in the **same PR** as implementation. Defer nonessential work; if essential, **pause the affected step, explain impact and obtain explicit user approval before amending the plan or editing that scope**. An `--approvalref` is an audit label, not proof of approval. **Complete when:** each step is done in order with evidence and no outstanding essential Finding blocks progress.
-4. **VALIDATE the integrated result.** Inspect actual Git diff/status and run relevant final checks; use broader regression checks if the changed interface demands them. Use `orasqill plan check <task-id> --status pass|fail|blocked --accept A1 --result ...` to record each acceptance-linked outcome; latest checks must PASS for **every** A1..An. Generate `orasqill plan report <task-id>`. For HIGH_RISK, verify independent reviewer eligibility; record attestation with `orasqill plan review <task-id>`. **Complete when:** all acceptance IDs have latest PASS outcomes, and applicable independent review/protected approvals have been verified; an assertion string alone is not authority.
-5. **CLOSE honestly.** Use `orasqill plan finish <task-id>` only if completion gates hold; direct manual-handoff finish cannot bypass the locked plan. Final Acceptance states `COMPLETE` / `PARTIAL` / `BLOCKED`, original scope, steps/results, actual tests, branch/HEAD/PR or deploy status *where verified*, deferred or approval-required Findings, **decision files added or superseded** (or none), and remaining actions. **Complete when:** the user receives an accurate report; failed/blocked or missing checks and absent HIGH_RISK review evidence prohibit a local `finished` flag, and a recorded attestation is not proof of external acceptance.
-
-Read **`references/plan-execution.md`** for Git-backed tasks. Without Git, present the plan and honest checkpoints; do not claim CLI enforcement.
+Read `references/plan-execution.md` for applicable gates. Without Git, use honest checkpoints; do not claim unsupported CLI enforcement.
 
 ## Safety and execution gates
 
@@ -38,7 +36,7 @@ Read **`references/plan-execution.md`** for Git-backed tasks. Without Git, prese
 
 ## User-controlled handoff
 
-The owner chooses the receiving agent; stop the prior writer first. For same-branch continuation, run `orasqill handoff resume --brief`; obey FULL_RECORD_REQUIRED; read full records for audit, acceptance, scope changes or incomplete briefs. Resume only the authorized next step; preserve Findings. Cross-machine: sanitize transfer and match Git evidence. Handoff is never automatic failover.
+The owner chooses the receiving agent; stop the prior writer first. Use `orasqill begin` or `orasqill handoff resume --brief`; obey FULL_RECORD_REQUIRED; read full records for audit, acceptance, scope changes or incomplete briefs. Resume only the authorized next step; preserve Findings. Cross-machine: sanitize transfer and match Git evidence. Handoff is never automatic failover.
 
 ## Read references only when their condition applies
 
@@ -54,6 +52,6 @@ The owner chooses the receiving agent; stop the prior writer first. For same-bra
 | Worker packets, nested delegation and resource ownership | `references/delegation.md` |
 | HIGH_RISK validation or independent review | `references/review-validation.md` |
 | Resuming work or user-directed provider handoff | `references/manual-handoff.md` |
-| Context/token budget decisions | `references/token-budget.md` |
+| Context/token budget and optional compact helpers | `references/token-budget.md` |
 
 CLI: `.agent-workflow/bin/README.md`; `npm test`. Load external Skills from their original installations; never copy into this Skill.
