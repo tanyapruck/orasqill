@@ -5,13 +5,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_REPO, projectRepo, options, one, gitFacts, taskDir, readJSON, assertSafeFile, atomic, saveJSON, clean, bullets } from './common.mjs';
 import { run as handoff, assertPlanCompletion } from './manual-handoff.mjs';
-const START=['--primary-agent','--primary-runtime','--primary-model','--primary-effort','--primary-approvalref','--goal','--step','--accept','--allowed','--forbidden','--owner','--risk'];
+const START=['--authorize','--approvalref','--primary-agent','--primary-runtime','--primary-model','--primary-effort','--primary-approvalref','--goal','--step','--accept','--allowed','--forbidden','--owner','--risk'];
 const ALL=[...START,'--evidence','--description','--impact','--reason','--necessary','--finding','--approvalref','--before','--result','--status','--reviewer','--independent'];
 
 function render(plan) {
   const status=plan.status==='finished'?'COMPLETE':plan.findings.some(x=>x.status==='approval-required')?'BLOCKED_AWAITING_APPROVAL':plan.steps.every(x=>x.status==='done')?'READY_FOR_FINAL_CHECKS':'IN_PROGRESS';
   return `# Locked execution plan: ${clean(plan.taskId)} — ${status}\n\nThis is user/agent reported evidence, **not authorization**. Never implement out-of-plan work.\n\n`+
     `## Goal\n\n${clean(plan.goal)}\n\n## Ordered steps\n\n${bullets(plan.steps,s=>`- [${s.status==='done'?'x':' '}] ${s.id}: ${clean(s.text)}${s.evidence?` (evidence: ${clean(s.evidence)})`:''}`)}\n\n`+
+    `## Intra-step progress (reported)\n\n${bullets(plan.progress??[],p=>`- ${p.step}: ${clean(p.evidence)}`)}\n\n`+
     `## Acceptance\n\n${bullets(plan.acceptance,(item,i)=>`- A${i+1}: ${clean(item)}`)}\n\n## Findings outside plan\n\n`+
     bullets(plan.findings,x=>`- ${x.id} [${x.status}]: ${clean(x.description)}; impact ${clean(x.impact)}; reason ${clean(x.reason)}; reported approval ${clean(x.approvalRef??'none')} (verify against user message)${x.amendment?`; inserted ${x.amendment.addedStepIds.join(', ')} before ${x.amendment.beforeStepId??'end'}`:''}`)+'\n\n'+
     `## Validation (reported, acceptance-linked)\n\n${bullets(plan.checks,x=>typeof x==='string' ? `- [legacy; unverified]: ${clean(x)}` : `- ${clean(x.acceptanceIds?.join(', '))} [${clean(x.status)}]: ${clean(x.result)}`)}\n\n`+
@@ -54,7 +55,7 @@ function report(repo,id,plan,task,complete=false) {
     }
   }
   const file=path.join(dir,'final-report.md');
-  atomic(file,`# Final Acceptance Report: ${id}\n\n**${state}**\n\n${render(plan)}\n\n## Live Git status at report time\n\n${summary(repo)}\n## Required user-facing conclusion\n\nReport original goal, completed step IDs, actual test commands/outcomes, deferred findings, approval-pending findings, original and current SHA, PR/merge/deploy state where verified, and blockers. This file cannot grant approval or prove tests passed.\n`);
+  atomic(file,`# Final Acceptance Report: ${id}\n\n**${state}**\n\n${render(plan)}\n\n## Approval envelope (reported; verify actual owner authorization)\n\nReference: ${clean(task.approvalEnvelope?.reference??'none')}\n\n${bullets(task.approvalEnvelope?.actions??[])}\n\n## Live Git status at report time\n\n${summary(repo)}\n## Required user-facing conclusion\n\nReport original goal, completed step IDs, actual test commands/outcomes, deferred findings, approval-pending findings, original and current SHA, PR/merge/deploy state where verified, and blockers. This file cannot grant approval or prove tests passed.\n`);
   return file;
 }
 function nextStep(plan,id) {
@@ -86,7 +87,12 @@ export function runPlan(argv,repo=DEFAULT_REPO) {
     return persist(repo,id,plan);
   }
   const {plan,task}=load(repo,id);
-  if(command==='step') {
+  if(command==='progress') {
+    if(Object.keys(opts).some(k=>!['--step','--evidence'].includes(k)))throw Error('unsupported progress option');
+    const s=nextStep(plan,one(opts,'--step'));
+    const evidence=one(opts,'--evidence');
+    (plan.progress??=[]).push({step:s.id,evidence,recordedAt:new Date().toISOString()});
+  } else if(command==='step') {
     if(Object.keys(opts).some(k=>!['--step','--evidence'].includes(k)))throw Error('unsupported step option');
     const s=nextStep(plan,one(opts,'--step'));
     s.status='done';s.evidence=one(opts,'--evidence');
@@ -138,7 +144,7 @@ export function runPlan(argv,repo=DEFAULT_REPO) {
     report(repo,id,plan,task,true); // Write actual report before checkpoint close.
     handoff(['finish',id],repo);
     return location;
-  } else throw Error('Usage: plan-ledger start|step|finding|amend|check|review|report|finish <task-id>');
+  } else throw Error('Usage: plan-ledger start|progress|step|finding|amend|check|review|report|finish <task-id>');
   return persist(repo,id,plan);
 }
 if(isDirectRun(import.meta.url)){
