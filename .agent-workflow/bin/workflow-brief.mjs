@@ -155,8 +155,8 @@ function impact(repo,query){
   return {changedCount:changed.length,changed:changed.slice(0,30),truncated:changed.length>30,locations,callers,
     notice:'Changed paths, tracked text-reference and locator hints only; not exhaustive dependency coverage. Inspect actual callers, dynamic dependencies and relevant tests.'};
 }
-function skillCandidates(repo,query,agent){
-  const r=auditSkills({workspace:repo,agent});
+function skillCandidates(repo,query,agent,home){
+  const r=auditSkills({workspace:repo,agent,home});
   const terms=query.toLowerCase().split(/\s+/).filter(Boolean);
   const candidates=Object.entries(r.agents).flatMap(([runtime,a])=>
     [...a.recommendations.filter(x=>x.kind==='skill'&&x.active).map(x=>({runtime,name:x.id,path:x.path})),
@@ -212,7 +212,7 @@ export function run(argv,repo=projectRepo()){
   if(cmd==='evidence'){if(args[0]!=='brief'||args.length>2)throw Error('Usage: evidence brief [task-id]');const s=selected(repo,args[1]);return {...evidenceRows(s.plan),review:s.plan.review?'REPORTED_ONLY':'MISSING',notice:NOTICE};}
   if(cmd==='decisions'){if(args[0]!=='resolve'||args.length>2)throw Error('Usage: decisions resolve [query]');return decisions(repo,args[1]??'');}
   if(cmd==='impact'){if(args.length>1)throw Error('Usage: impact [query]');return impact(repo,args[0]);}
-  if(cmd==='skills'){if(args[0]!=='resolve'||!args[1])throw Error('Usage: skills resolve query [--agent codex|claude|agy|all]');const opts=options(args.slice(2),['--agent']);return skillCandidates(repo,args[1],one(opts,'--agent',false)??'all');}
+  if(cmd==='skills'){if(args[0]!=='resolve'||!args[1])throw Error('Usage: skills resolve query [--agent codex|claude|agy|all] [--home path]');const opts=options(args.slice(2),['--agent','--home']);return skillCandidates(repo,args[1],one(opts,'--agent',false)??'all',one(opts,'--home',false));}
   if(cmd==='diagnose'){if(args.length>1)throw Error('Usage: diagnose [task-id]');const s=selected(repo,args[0]);return {repeatedReportedFailures:repeatedFailures(s.plan),notice:'Reported patterns only, not proof of identical inputs. Agent chooses retry, investigation or blocker.'};}
   if(cmd==='benchmark'){
     if(args[0]==='compare'&&args.length===2){assertSafeFile(args[1],true);if(lstatSync(args[1]).size>1024*1024)throw Error('BENCHMARK_INPUT_TOO_LARGE');return compareTrials(JSON.parse(readFileSync(args[1],'utf8')));}
