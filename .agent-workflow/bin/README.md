@@ -43,3 +43,16 @@ Tests: `node --test .agent-workflow/tests/*.test.mjs`.
 External skills are third-party-owned; use `.agents/skills/agent-workflow-orchestrator/references/DEPENDENCIES.md` and `.agent-workflow/external-skills.lock.json` rather than inlining their instructions into the canonical Orchestrator.
 
 Optional `plan start` / `handoff start` provenance: all of `--primary-agent`, `--primary-runtime`, `--primary-model`, `--primary-effort`, `--primary-approvalref`, or none. Brief resume emits FULL_RECORD_REQUIRED on incomplete critical context; inspect full records before execution.
+
+## Optional compact workflow helpers (Decision 0002)
+
+- `orasqill begin [task-id]` — current Git workspace, index status, locked task and compact handoff. A new task needs the normal plan; ambiguous tasks block.
+- `orasqill plan start ... --approvalref "owner message" --authorize "merge:repo/pr/123"` — optional reported exact action targets; verify real authority. No automatic permission.
+- `orasqill plan progress <task-id> --step S1 --evidence "..."` — durable progress for the current step without completing it.
+- `orasqill gate execute|audit|finish [task-id]` — inspect structural gates, never authenticate authority. Audit needs full records and real eligibility verification.
+- `orasqill context [task-id]` and `orasqill context --delta [task-id] --since <receipt> --same-session yes` — omit repeated history only on matching bounded source and task fingerprints; otherwise return full brief. Keep critical constraints.
+- `orasqill decisions resolve [query]`, `orasqill skills resolve <query> [--agent codex|claude|agy|all]`, `orasqill impact [query]` — conservative discovery; inspect source and required Skills/decisions.
+- `orasqill evidence brief [task-id]`, `orasqill diagnose [task-id]` — latest reported checks and repeated reported failures, not independent validation.
+- `orasqill benchmark [task-id]`, `orasqill benchmark compare metrics.json` — actual byte sizes or caller-provided observed comparative metrics, not invented token estimates.
+
+Use only relevant helpers. See `docs/command-reference.md` for limits and examples.
