@@ -9,6 +9,7 @@ import {configureRouting} from './configure-routing.mjs';
 import {run as installUserCommands} from './user-commands.mjs';
 
 const binDir=path.dirname(fileURLToPath(import.meta.url));
+const projections=new Set(['begin','gate','context','decisions','impact','evidence','diagnose','benchmark']);
 const commands=Object.freeze({
   deps:'external-skills.mjs',
   skills:'skills-audit.mjs',
@@ -24,6 +25,11 @@ const usage=`Orasqill commands:
   orasqill configure [--agent claude-code|codex|other] [--workspace <dir>]
   orasqill install-commands [--dry-run] [--refresh] [--global] [--home <dir>]
   orasqill skills audit [--agent all|antigravity|agy|claude|codex] [--workspace <dir>] [--budget <tokens>] [--format json|table]
+  orasqill begin [task-id] | gate execute|audit|finish [task-id]
+  orasqill context [task-id] | context --delta [task-id] --since <receipt> --same-session yes
+  orasqill decisions resolve [query] | skills resolve <query> [--agent ...]
+  orasqill evidence brief [task-id] | impact [query] | diagnose [task-id]
+  orasqill benchmark [task-id] | benchmark compare metrics.json
   orasqill models preview|resolve|validate ...
   orasqill deps list|check-updates|verify-file|verify-reference ...
   orasqill plan|handoff|delegate|schedule <helper-arguments>
@@ -41,6 +47,7 @@ export function parseCommand(argv){
   if(command==='configure')return {command:'configure',args};
   if(command==='install-commands')return {command:'install-commands',args};
   if(command==='oranit')throw Error('INIT_ONLY: use the standalone oranit command for workspace initialization');
+  if(projections.has(command)||(command==='skills'&&args[0]==='resolve'))return {command:'helper',tool:'workflow-brief.mjs',args:[command,...args]};
   if(Object.hasOwn(commands,command))return {command:'helper',tool:commands[command],args};
   throw Error('UNKNOWN_COMMAND: '+command+'\n'+usage);
 }
