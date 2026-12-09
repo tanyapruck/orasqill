@@ -6,7 +6,7 @@ Load this reference for substantive orchestrated work in a Git-backed repository
 
 For product behavior, UI, layout, interaction or copy tasks, inspect `docs/decisions/README.md` and the relevant **Accepted** files by `Applies to` path. Include their concrete Rules and paths in the proposed locked plan as constraints. They outrank old prototypes or agent preferences within the owner's authorization, but never override policy or a newer explicit owner instruction. If decision files are missing or ambiguous, record the limitation; do not fabricate prior owner choices.
 
-Show the ordered plan to the user: goal, exclusions, scope, step sequence, acceptance, specific tests, risk and any operations requiring separate consent. The task must have a named Git branch and an initial commit so HEAD can be identified. Then:
+Show the ordered plan to the user: goal, exclusions, scope, step sequence, acceptance, specific tests, risk and any operations requiring separate consent. The task must have a named Git branch and an initial commit so HEAD can be identified. After actual plan approval, do not request repeated approval for in-scope implementation, testing or fixes. If the owner explicitly approves protected actions with the plan, record their exact targets with repeated `--authorize action:target` and `--approvalref`; neither flag proves authority. New scope, unapproved protected actions and other auditors still require actual approval. Then:
 
 ```sh
 orasqill plan start task-1 --goal "Make a bounded fix" --step "Implement the authorized edit" --step "Run relevant tests" --accept "Requested behavior works" --allowed "src/"
@@ -15,6 +15,8 @@ orasqill plan start task-1 --goal "Make a bounded fix" --step "Implement the aut
 The command creates an ignored checkpoint (`task.json`) and locked baseline (`plan.json`/`plan.md`) before any edits. Initial Git `HEAD` commit and named branch are required: verify `git rev-parse --verify HEAD` and `git branch --show-current` before starting. File locations are `.agent-workflow/state/task-1/`. Do not add source files or start delegated work until the checkpoint succeeds. On duplicate task IDs, missing acceptance, unconfirmed prerequisites or detached HEAD, stop and resolve setup rather than silently creating alternative state.
 
 ## Execute only the next step
+
+Use `orasqill plan progress <task-id> --step S1 --evidence "Edit complete; next verify tests"` at meaningful intra-step milestones; this does not complete the step. Keep progress compact and secret-free. `orasqill begin` resumes the existing plan when available; if interrupted between checkpoints, inspect live changes rather than assuming unrecorded work succeeded.
 
 ```sh
 orasqill plan step task-1 --step S1 --evidence "Reviewed actual diff; requested behavior implemented"
@@ -64,6 +66,6 @@ User-facing report must cover the original authorized objective and scope, statu
 
 ## Manual successor
 
-Run `orasqill handoff resume --brief` from the same Git worktree *after the previous writer is idle*. Verify live Git and scope. Open the full handoff and plan before audit, acceptance, scope changes, or when the brief is incomplete. Do not regenerate a new plan as a way around unfinished steps or approvals. Out-of-repository continuation requires deliberate sanitized transfer with matching Git changes. More in `manual-handoff.md`.
+Run `orasqill begin` (or `orasqill handoff resume --brief`) from the same Git worktree *after the previous writer is idle*. Verify live Git and scope. Open the full handoff and plan before audit, acceptance, scope changes, or when the brief is incomplete. Do not regenerate a new plan as a way around unfinished steps or approvals. Out-of-repository continuation requires deliberate sanitized transfer with matching Git changes. More in `manual-handoff.md`.
 
 At task start, optionally record the verified owner selection using all five flags: `--primary-agent`, `--primary-runtime`, `--primary-model`, `--primary-effort`, `--primary-approvalref`. Use actual values only; otherwise omit them and report UNKNOWN. The initial baseline is immutable reported evidence, not authorization. Verify current runtime and any later owner-approved handoff/rebaseline in full evidence before audit.
