@@ -9,6 +9,7 @@ Add a row whenever a decision is accepted or superseded. Keep old entries for tr
 | ID | Area | Decision | Status | Applies to |
 | --- | --- | --- | --- | --- |
 | [0001](0001-audit-authority.md) | Orchestration | Owner-selected audit authority; lower tiers worker-only | Accepted | `AGENTS.md`, `.agents/skills/**`, audit and acceptance workflows |
+| [0002](0002-approve-once-resume-anywhere.md) | Workflow design | Approve once; resume anywhere; minimize total token use | Accepted | `AGENTS.md`, `.agents/skills/**`, `.agent-workflow/bin/**`, `docs/**` |
 
 ## Rules
 
