@@ -43,3 +43,34 @@ Tests: `node --test .agent-workflow/tests/*.test.mjs`.
 External skills are third-party-owned; use `.agents/skills/agent-workflow-orchestrator/references/DEPENDENCIES.md` and `.agent-workflow/external-skills.lock.json` rather than inlining their instructions into the canonical Orchestrator.
 
 Optional `plan start` / `handoff start` provenance: all of `--primary-agent`, `--primary-runtime`, `--primary-model`, `--primary-effort`, `--primary-approvalref`, or none. Brief resume emits FULL_RECORD_REQUIRED on incomplete critical context; inspect full records before execution.
+
+## Optional compact workflow helpers (Decision 0002)
+
+- `orasqill begin [task-id]` — current Git workspace, index status, locked task and compact handoff. A new task needs the normal plan; ambiguous tasks block.
+- `orasqill plan start ... --approvalref "owner message" --authorize "merge:repo/pr/123"` — optional reported exact action targets; verify real authority. No automatic permission.
+- `orasqill plan progress <task-id> --step S1 --evidence "..."` — durable progress for the current step without completing it.
+- `orasqill gate execute|audit|finish [task-id]` — inspect structural gates, never authenticate authority. Audit needs full records and real eligibility verification.
+- `orasqill context [task-id]` and `orasqill context --delta [task-id] --since <receipt> --same-session yes` — omit repeated history only on matching bounded source and task fingerprints; otherwise return full brief. Keep critical constraints.
+- `orasqill decisions resolve [query]`, `orasqill skills resolve <query> [--agent codex|claude|agy|all]`, `orasqill impact [query]` — conservative discovery; inspect source and required Skills/decisions.
+- `orasqill evidence brief [task-id]`, `orasqill diagnose [task-id]` — latest reported checks and repeated reported failures, not independent validation.
+- `orasqill benchmark [task-id]`, `orasqill benchmark compare metrics.json` — actual byte sizes or caller-provided observed comparative metrics, not invented token estimates.
+
+Use only relevant helpers. See `docs/command-reference.md` for limits and examples.
+
+Recovery: use `plan recover` after verified stopped-writer/lock/lease recovery. Record actual identity with `handoff receive`; `handoff timeline` lists history. `begin` shows latest identity and fencing status only; no authority granted. See the command reference.
+
+`orasqill skills catalog [query] --agent <runtime> --limit 5 --offset 0`: metadata-only discovery, not activation or permission. Read only the original selected Skill.
+
+`orasqill begin --compact [task-id]` returns keyword/Boolean JSON for ordinary resumes. Full records remain mandatory for HIGH_RISK, audit, acceptance, scope change, uncertainty and incomplete briefs. See command reference.
+
+- `orasqill knowledge catalog|board|context` — read-only compact skill metadata, paginated task board, or explicit task context with approximate budget; see `docs/command-reference.md`. No permission grants.
+
+## Next-generation integration preview
+
+- `knowledge layout|decisions|route|report|benchmark` — mapped docs, decision hints, compact reports and approximate byte benchmark. Writes require explicit apply/write.
+- `handoff pause|activate|cancel|supersede <id>`, `handoff resume <id>`, `plan active <id>`, `plan progress <id>` — explicit lifecycle and intra-step recovery.
+- `lease acquire|inspect|renew|transfer|recover|release|lock` — cooperative reservation and checkpoint mutex; no OS enforcement.
+- `validate run|inspect` and `plan start --evidence-mode bound` — explicit command evidence and scoped freshness.
+- `workspace doctor|identity|prepare-relocation|relocate`, `snapshot create|diff`, `rollback preview|restore`, `version`, `upgrade preview|apply|rollback-preview|rollback` — local verified operations; preview and actual authorization before mutations.
+
+Read upstream `docs/command-reference.md` for exact flags, constraints and limits.

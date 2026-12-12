@@ -1,6 +1,6 @@
 # Bounded Delegation and Advisory Scheduling
 
-Select DIRECT for an authorized tiny change, SURGICAL for one scoped fix, and ADAPTIVE_PARALLEL only for substantial *independent* steps when a trusted runtime actually supports ownership locks, worker execution, budgets and isolation. The confirmed portable default is sequential. **Never delegate work outside the locked plan.**
+Select DIRECT for an authorized tiny change, SURGICAL for one scoped fix, and ADAPTIVE_PARALLEL only for substantial *independent* steps when a trusted runtime actually supports ownership locks, worker execution, budgets and isolation. The default is direct Primary execution; use a worker only when beneficial and authorized. If its provider, quota, tool or permissions block it, the same Primary performs the approved step directly without another owner decision. Never retry a denied external transfer through another route. The portable delegated default is sequential. **Never delegate work outside the locked plan.**
 
 ## Nested Orchestration (Root → Child Orchestrator → Worker)
 

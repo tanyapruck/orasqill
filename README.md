@@ -84,6 +84,8 @@ Use slash commands in chat; run `oranit` **only to initialize** and `orasqill` f
 
 See the [Command Reference](docs/command-reference.md) for all advanced commands.
 
+[NexGen roadmap](docs/next-generation-roadmap.md).
+
 ### Model mapping
 
 Orasqill supplies suggested task-specific candidates. **These are not active model connections and are not activated automatically**; each agent keeps its own local routing configuration.
