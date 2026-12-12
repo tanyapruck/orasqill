@@ -10,7 +10,7 @@ import {evidenceStatus,requireBoundEvidence,assertEvidenceReadiness} from './evi
 import {normalizeScope} from './content-manifest.mjs';
 import {approvedDigest,assertApprovalBinding,captureScope,assertScope} from './approval-binding.mjs';
 import { run as handoff, findCurrentTask, assertPlanCompletion } from './manual-handoff.mjs';
-const START=['--agent','--model','--effort','--lease-required','--authorize','--approvalref','--primary-agent','--primary-runtime','--primary-model','--primary-effort','--primary-approvalref','--goal','--step','--accept','--allowed','--forbidden','--owner','--risk','--evidence-mode'];
+const START=['--agent','--model','--effort','--lease-required','--scope-verification','--authorize','--approvalref','--primary-agent','--primary-runtime','--primary-model','--primary-effort','--primary-approvalref','--goal','--step','--accept','--allowed','--forbidden','--owner','--risk','--evidence-mode'];
 const ALL=[...START,'--evidence','--description','--impact','--reason','--necessary','--finding','--before','--result','--status','--reviewer','--independent','--evidence-id'];
 
 function render(plan) {
@@ -23,6 +23,7 @@ function render(plan) {
     bullets(plan.findings,x=>`- ${x.id} [${x.status}]: ${clean(x.description)}; impact ${clean(x.impact)}; reason ${clean(x.reason)}; reported approval ${clean(x.approvalRef??'none')} (verify against user message)${x.amendment?`; inserted ${x.amendment.addedStepIds.join(', ')} before ${x.amendment.beforeStepId??'end'}`:''}`)+'\n\n'+
     `## Validation (reported, acceptance-linked)\n\n${bullets(plan.checks,x=>typeof x==='string' ? `- [legacy; unverified]: ${clean(x)}` : `- ${clean(x.acceptanceIds?.join(', '))} [${clean(x.status)}]: ${clean(x.result)}`)}\n\n`+
     `## Independent review (reported, verify separately)\n\n${plan.review?`- ${clean(plan.review.reviewer)} [${clean(plan.review.result)}]; independent claimed: ${plan.review.independent}; evidence: ${clean(plan.review.evidence)}`:'- None'}\n\n`+
+    `## Scope verification\n\n- ${plan.scopeVerification?.status==='manual'?'Manual diff review required; machine scope verification not performed.':clean(plan.scopeVerification?.status??'legacy / manual review')}\n\n`+
     `## Workspace identity\n\n- Git-backed: ${!noGit}\n- Branch: ${clean(plan.startBranch??'unavailable (no Git)')}\n- Start HEAD: ${clean(plan.startHead??'unavailable (no Git)')}\n`;
 }
 function load(repo,id) {
@@ -114,11 +115,19 @@ function runPlanLocked(argv,repo) {
     const evidenceMode=one(opts,'--evidence-mode',false)??'reported';
     if(!['reported','bound'].includes(evidenceMode))throw Error('INVALID_EVIDENCE_MODE');
     if(evidenceMode==='bound')assertEvidenceReadiness(repo,normalizeScope(opts['--allowed']));
-    const scope=captureScope(repo,{git_backed:facts.git_backed,startHead:facts.head,allowed:opts['--allowed']??[],forbidden:opts['--forbidden']??[]});
+    const scopeOpt=one(opts,'--scope-verification',false)??'no';
+    if(!['yes','no'].includes(scopeOpt))throw Error('INVALID_SCOPE_VERIFICATION');
+    const strictScope=scopeOpt==='yes'||evidenceMode==='bound'||one(opts,'--lease-required',false)==='yes';
+    // Normal reported plans use the pre-upgrade manual diff review, without
+    // mandatory whole-workspace hashing. Explicit strict plans stay strict.
+    const hasScope=!!(opts['--allowed']?.length||opts['--forbidden']?.length);
+    const scope=facts.git_backed&&hasScope&&!strictScope
+      ?{scopeBaseline:null,scopeVerification:{status:'manual'}}
+      :captureScope(repo,{git_backed:facts.git_backed,startHead:facts.head,allowed:opts['--allowed']??[],forbidden:opts['--forbidden']??[]});
     if(scope.scopeVerification.status==='unavailable')throw Error('SCOPE_VERIFICATION_UNAVAILABLE: '+scope.scopeVerification.reason);
     const handoffArgs=['start',id,'--goal',goal];
     for(const [key,values] of Object.entries(opts)){
-      if(key==='--goal'||key==='--step'||key==='--evidence-mode')continue;
+      if(key==='--goal'||key==='--step'||key==='--evidence-mode'||key==='--scope-verification')continue;
       for(const value of values)handoffArgs.push(key,value);
     }
     handoffArgs.push('--next',`S1: ${steps[0]}`);

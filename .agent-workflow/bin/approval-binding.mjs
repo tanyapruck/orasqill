@@ -39,7 +39,8 @@ export function approvedDigest(task,plan){
 export function assertApprovalBinding(task,plan){
   if(task.bindingVersion!==undefined||plan.bindingVersion!==undefined||Object.hasOwn(plan,'scopeVerification')){
     if(task.bindingVersion!==2||plan.bindingVersion!==2||!Object.hasOwn(plan,'approvedPlanDigest')||
-       !['captured','unavailable','not-requested','non-git'].includes(plan.scopeVerification?.status)||
+       !['captured','unavailable','not-requested','non-git','manual'].includes(plan.scopeVerification?.status)||
+       (plan.scopeVerification?.status==='manual'&&(task.leaseRequired||plan.evidenceMode==='bound'))||
        !Object.hasOwn(plan,'scopeBaseline')||
        (plan.scopeVerification.status==='captured'?(!plan.scopeBaseline||typeof plan.scopeBaseline!=='object'||Array.isArray(plan.scopeBaseline)):plan.scopeBaseline!==null))
       throw Error('APPROVAL_BINDING_MISSING: inspect original checkpoint');
@@ -74,6 +75,9 @@ export function scopeChanges(repo,task,plan){
 }
 export function assertScope(repo,task,plan){
   const result=scopeChanges(repo,task,plan);
+  // Only newly locked manual-scope plans can use manual review; existing
+  // captured/unavailable bindings are not downgraded.
+  if(plan.scopeVerification?.status==='manual'){assertApprovalBinding(task,plan);return;}
   if(result.status==='OUT_OF_SCOPE_CHANGES')throw Error(result.status+': '+result.outside.join(', '));
   const scopedGit=(task.git_backed??Boolean(task.startBranch))&&(task.allowed.length||task.forbidden.length);
   if(result.status==='UNVERIFIED_SCOPE'&&(plan.scopeBaseline||scopedGit&&(task.bindingVersion===2||Object.hasOwn(plan,'scopeBaseline'))))throw Error('SCOPE_VERIFICATION_REQUIRED: '+(result.reason??'live source unavailable'));

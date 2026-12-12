@@ -78,9 +78,13 @@ export function gateResult(stage,{task,plan,fullRequired,repo,taskId}){
   if(task.blockers.length)return {status:'BLOCKERS_RECORDED',structuralReady:false};
   const lock=inspectLock(repo);
   if(lock)return {status:'CHECKPOINT_WRITE_LOCKED',structuralReady:false};
-  if(stage!=='audit'){try{requireLease(repo,taskId);}catch(e){return {status:e.message.split(':')[0],structuralReady:false};}}
+  if(stage!=='audit'){try{requireLease(repo,taskId);}catch(e){
+    const status=e.message.split(':')[0];
+    return {status,structuralReady:false,nextStep:next?.id??null,
+      ...(status==='LEASE_RELEASED'?{nextAction:'REACQUIRE_ORIGINAL_WRITER_WITH_EXISTING_APPROVAL',notice:'Same verified writer and unchanged approved scope only; host reacquires using original approval. No new owner prompt or automatic transfer.'}:{})};
+  }}
   if(stage==='execute'){
-    if(plan.scopeVerification?.status==='unavailable'||(task.git_backed??Boolean(task.startBranch))&&(task.allowed.length||task.forbidden.length)&&Object.hasOwn(plan,'scopeBaseline')&&plan.scopeBaseline===null)return {status:'SCOPE_VERIFICATION_REQUIRED',structuralReady:false};
+    if(plan.scopeVerification?.status==='unavailable'||(task.git_backed??Boolean(task.startBranch))&&(task.allowed.length||task.forbidden.length)&&Object.hasOwn(plan,'scopeBaseline')&&plan.scopeBaseline===null&&plan.scopeVerification?.status!=='manual')return {status:'SCOPE_VERIFICATION_REQUIRED',structuralReady:false};
     if(fullRequired)return {status:next?'FULL_RECORD_REQUIRED':'VALIDATION_REQUIRED',structuralReady:false,nextStep:next?.id??null,readPolicy:'FULL_RECORD_REQUIRED',nextAction:'READ_FULL_RECORD_THEN_VERIFY'};
     return {status:next?'NEXT_STEP_AVAILABLE':'VALIDATION_REQUIRED',structuralReady:!!next,nextStep:next?.id??null};
   }
@@ -91,7 +95,8 @@ export function gateResult(stage,{task,plan,fullRequired,repo,taskId}){
     requireBoundEvidence(repo,taskId,plan,task);
     assertScope(repo,task,plan);
     return {status:'STRUCTURAL_GATES_MET_VERIFY_AUTHORITY',structuralReady:true,scope:scopeChanges(repo,task,plan).status,
-      baseline:task.auditBaseline?'REPORTED_ONLY':'UNKNOWN',independenceRequired:task.risk==='HIGH_RISK'};
+      baseline:task.auditBaseline?'REPORTED_ONLY':'UNKNOWN',independenceRequired:task.risk==='HIGH_RISK',
+      ...(plan.scopeVerification?.status==='manual'?{manualScopeReviewRequired:true}:{})};
   }catch(e){return {status:'BLOCKED',structuralReady:false,reason:short(e.message,240)};}
 }
 export function begin(repo,id,{compact=false}={}){
@@ -109,7 +114,7 @@ export function begin(repo,id,{compact=false}={}){
   if(lease||s.task.leaseRequired){try{requireLease(repo,s.taskId);fencing='HELD';}catch(e){fencing=e.message.split(':')[0];}}
   const lock=inspectLock(repo);
   const ready=gate.structuralReady&&!lock&&(!lease&&!s.task.leaseRequired||fencing==='HELD');
-  const result={taskId:s.taskId,...gate,structuralReady:ready,fencing,lock:lock?'PRESENT':undefined,readPolicy:s.fullRequired?'FULL_RECORD_REQUIRED':'BRIEF_SUFFICIENT'};
+  const result={taskId:s.taskId,...gate,structuralReady:ready,fencing,lock:lock?'PRESENT':undefined,readPolicy:s.fullRequired?'FULL_RECORD_REQUIRED':'BRIEF_SUFFICIENT',...(s.plan.scopeVerification?.status==='manual'?{manualScopeReviewRequired:true}:{})};
   return compact?{...result,brief:s.compact,authority:'REPORTED_ONLY'}:{...result,brief:s.brief};
 }
 function sourceStamp(repo,facts){

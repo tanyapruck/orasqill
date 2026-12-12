@@ -32,7 +32,7 @@ function fixture(t,git=false){
   const p=(...a)=>runPlan(a,repo), h=(...a)=>handoff(a,repo), w=(...a)=>workflow(a,repo);
   const state=n=>file('.agent-workflow/state/t1/'+n);
   const json=n=>JSON.parse(readFileSync(state(n),'utf8'));
-  const start=(...a)=>p('start','t1','--goal','Fix target','--step','Implement','--accept','Checks pass','--allowed','src','--forbidden','test',...a);
+  const start=(...a)=>p('start','t1','--goal','Fix target','--step','Implement','--accept','Checks pass','--allowed','src','--forbidden','test','--scope-verification','yes',...a);
   const invoke=(args,env={})=>spawnSync(process.execPath,[cli,...args],{cwd:repo,env:{...process.env,...env},encoding:'utf8',shell:false,timeout:20000});
   return {repo,file,write,p,h,w,state,json,start,invoke};
 }
@@ -186,7 +186,7 @@ test('marker text in goal does not control machine gate',t=>{
 });
 test('forbidden-only scope and Windows path casing enforce exclusions',t=>{
   const f=fixture(t,true);
-  f.p('start','t1','--goal','Fix target','--step','Implement','--accept','Pass','--forbidden',process.platform==='win32'?'TEST':'test');
+  f.p('start','t1','--goal','Fix target','--step','Implement','--accept','Pass','--forbidden',process.platform==='win32'?'TEST':'test','--scope-verification','yes');
   assert.equal(f.json('plan.json').scopeVerification.status,'captured');
   f.write('src/main.js','const a=2;');
   f.p('step','t1','--step','S1','--evidence','fixture');
@@ -467,4 +467,35 @@ test('approval-required finding blocks host prepare and combined test execution'
   assert.equal(q.status,0,q.stderr);assert.match(f.prepare().stderr,/HOST_FULL_WORKFLOW_REQUIRED/);
   const result=f.invoke(['validate','run','t1','--accept','A1','--label','tests','--approvalref','fixture','--record','yes','--step','S1','--','node','-e',"require('node:fs').writeFileSync('unexpected.txt','x')"],f.env);
   assert.equal(result.status,2);assert.match(result.stderr,/APPROVAL_REQUIRED/);assert.equal(existsSync(f.file('unexpected.txt')),false);
+});
+
+test('ordinary reported plan uses pre-upgrade manual scope, no mandatory lease or whole-tree hash',t=>{
+  const f=fixture(t,true);
+  for(let i=0;i<1001;i++)f.write('src/many/'+i+'.txt','fixture');
+  f.p('start','t1','--goal','Fix target','--step','Implement','--accept','Pass','--allowed','src','--forbidden','test');
+  assert.equal(f.json('task.json').leaseRequired,undefined);
+  assert.equal(f.json('plan.json').scopeVerification.status,'manual');
+  assert.equal(f.w('begin','t1','--compact').manualScopeReviewRequired,true);
+  f.p('step','t1','--step','S1','--evidence','fixture');
+  f.p('check','t1','--status','pass','--accept','A1','--result','fixture');
+  const gate=f.w('gate','finish','t1');
+  assert.equal(gate.manualScopeReviewRequired,true);
+  assert.equal(gate.scope,'UNVERIFIED_SCOPE');
+  assert.match(readFileSync(f.state('plan.md'),'utf8'),/Manual diff review required/);
+});
+test('same writer can resume a released lease using existing approval without changing the plan',t=>{
+  const f=fixture(t);f.start('--lease-required','yes');
+  const a=changeLease(f.repo,'t1','acquire',{agent:'Primary',approvalRef:'original owner approval'});
+  const env={ORASQILL_LEASE_TOKEN:a.token};
+  assert.equal(f.invoke(['lease','release','t1'],env).status,0);
+  const before=readFileSync(f.state('plan.json'),'utf8');
+  const r=f.w('begin','t1','--compact');
+  assert.equal(r.status,'LEASE_RELEASED');
+  assert.equal(r.nextStep,'S1');
+  assert.equal(r.nextAction,'REACQUIRE_ORIGINAL_WRITER_WITH_EXISTING_APPROVAL');
+  const n=changeLease(f.repo,'t1','acquire',{agent:'Primary',approvalRef:'original owner approval'});
+  assert.equal(n.epoch,a.epoch+1);
+  assert.throws(()=>requireLease(f.repo,'t1',a.token),/LEASE_FENCE/);
+  assert.equal(readFileSync(f.state('plan.json'),'utf8'),before);
+  assert.equal(f.invoke(['plan','progress','t1','--step','S1','--evidence','continued'],{ORASQILL_LEASE_TOKEN:n.token}).status,0);
 });
