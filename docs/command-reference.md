@@ -38,7 +38,7 @@ To make user-invoked `/oranit` and `/configure-models` (Claude Code), or `$orani
 | `orasqill locate "keyword"` | Find candidate files, symbols and approximate line numbers |
 | `orasqill refresh` | Rebuild the index after source changes, leaving model config untouched |
 
-New `oranit` installations scaffold `docs/decisions/README.md` and `docs/decisions/TEMPLATE.md` without overwriting existing files. Dry-run reports the files and the `AGENTS.md` owner-decision pointer; an existing `AGENTS.md` remains untouched and receives a suggested section for manual, owner-approved insertion. Before UI/copy/product changes, read the Accepted decisions for that area. See [Owner decisions](../docs/decisions/README.md).
+New `oranit` installations scaffold `docs/decisions/README.md` and `docs/decisions/TEMPLATE.md` without overwriting existing files. The new index starts empty from a neutral bundled example, not the tool repository's accepted decisions. Dry-run reports the files and the `AGENTS.md` owner-decision pointer; an existing `AGENTS.md` remains untouched and receives a suggested section for manual, owner-approved insertion. Before UI/copy/product changes, read the Accepted decisions for that area. See [Owner decisions](../docs/decisions/README.md).
 
 When using `orasqill plan` or `orasqill handoff` through the linked CLI, start from the **intended initialized Git project**. Checkpoint files are written under that project's `.agent-workflow/state/`, not the shared Orasqill installation; an uninitialized project is rejected.
 
@@ -187,7 +187,7 @@ cp /path/to/orasqill/.agent-workflow/config.example.json .agent-workflow/
 cp -R /path/to/orasqill/.agent-workflow/profiles .agent-workflow/
 cp -R /path/to/orasqill/.agent-workflow/examples .agent-workflow/
 mkdir -p docs/decisions
-cp -n /path/to/orasqill/docs/decisions/README.md docs/decisions/
+cp -n /path/to/orasqill/.agent-workflow/examples/decision-index.template.md docs/decisions/README.md
 cp -n /path/to/orasqill/docs/decisions/TEMPLATE.md docs/decisions/
 ```
 
@@ -209,10 +209,14 @@ Copy-Item (Join-Path $src '.agent-workflow\config.example.json') '.agent-workflo
 Copy-Item -Recurse (Join-Path $src '.agent-workflow\profiles') '.agent-workflow\'
 Copy-Item -Recurse (Join-Path $src '.agent-workflow\examples') '.agent-workflow\'
 New-Item -ItemType Directory -Force 'docs\decisions' | Out-Null
+$decisionSources = @{
+  'README.md' = '.agent-workflow\examples\decision-index.template.md'
+  'TEMPLATE.md' = 'docs\decisions\TEMPLATE.md'
+}
 foreach ($name in @('README.md', 'TEMPLATE.md')) {
   $destination = Join-Path 'docs\decisions' $name
   if (-not (Test-Path $destination)) {
-    Copy-Item (Join-Path $src ('docs\decisions\' + $name)) $destination
+    Copy-Item (Join-Path $src $decisionSources[$name]) $destination
   }
 }
 ```
@@ -304,6 +308,17 @@ For an explicitly owner-selected, stopped-writer handoff in a scoped Git STANDAR
 
 ### Action-needed status and bound-evidence readiness
 On `begin` / `gate execute`, exit 3 with readPolicy FULL_RECORD_REQUIRED means read original records and verify the nextStep (or validation if null); it is not an instruction to abandon the task or downgrade risk. A CHECKPOINT_CHANGED response means retry the read after the writer is idle. For new bound plans and host preparation, preflight names, types and limits without reading excluded contents. BOUND_EVIDENCE_UNAVAILABLE means resolve the incompatible scope/source before starting or resuming; do not weaken exclusions, auto-rebaseline or claim bound validation. Strict validation may still detect later changes or unavailable content. Names-only readiness is not evidence of source integrity.
+
+## Optional ICM-inspired context routing
+
+Use the [optional routing and Lite guide](context-routing.md) when a handoff or project navigation problem warrants it. Existing commands and initialization are unchanged.
+
+```sh
+orasqill knowledge walk --workspace . --map docs/routes.json --topic save
+orasqill knowledge walk --workspace . --map docs/routes.json
+```
+
+Checks explicitly declared paths and stable, unique Markdown anchors in a bounded local route manifest; no scanning, mutation, content output or model calls. Does not assess semantic correctness or provide task/audit acceptance.
 
 ## Compact knowledge projections (first increment)
 
