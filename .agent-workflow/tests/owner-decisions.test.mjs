@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execute} from '../bin/oranit.mjs';
+import {spawnSync} from 'node:child_process';
 
 const source=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const file=(folder,relative)=>path.join(folder,relative);
@@ -45,7 +46,11 @@ test('bootstrap installs decisions and AGENTS pointer exactly once without disca
   assert.match(template,/Applies to:/);
   assert.match(agents,/## Owner decisions/);
   assert.match(agents,/docs\/decisions\/README\.md/);
-  assert.equal(guide,read(source,'docs/decisions/README.md'));
+  assert.equal(guide,read(source,'.agent-workflow/examples/decision-index.template.md'));
+  assert.doesNotMatch(guide,/^\| \[\d+\]\(/m);
+  for(const match of guide.matchAll(/\]\(([^)]+)\)/g)){
+    if(!/^https?:\/\//.test(match[1]))assert.ok(existsSync(file(dir,'docs/decisions/'+match[1])),match[1]);
+  }
   // Local owners can edit the scaffold, and rerunning init never replaces it.
   writeFileSync(file(dir,'docs/decisions/README.md'),guide+'\nOwner-specific note\n');
   const again=execute(['--workspace',dir]);
@@ -56,6 +61,24 @@ test('bootstrap installs decisions and AGENTS pointer exactly once without disca
   assert.equal(again.ownerDecisionPointer.status,'already_present');
   assert.match(read(dir,'docs/decisions/README.md'),/Owner-specific note/);
   assert.equal(read(dir,'AGENTS.md'),agents);
+});
+
+test('self-hosted bootstrap uses the neutral template, not source project owner decisions',t=>{
+  const original=project(t),next=project(t);
+  execute(['--workspace',original]);
+  const index=file(original,'docs/decisions/README.md');
+  const privateIndex=read(original,'docs/decisions/README.md')+'\n| [9001](9001-project.md) | Local | OWNER_CONTEXT | Accepted | src/ |\n';
+  writeFileSync(index,privateIndex);
+  writeFileSync(file(original,'docs/decisions/9001-project.md'),'OWNER_CONTEXT');
+  const init=spawnSync(process.execPath,[file(original,'.agent-workflow/bin/oranit.mjs'),'--workspace',next],{encoding:'utf8'});
+  assert.equal(init.status,0,init.stderr);
+  const installed=read(next,'docs/decisions/README.md');
+  assert.equal(installed,read(source,'.agent-workflow/examples/decision-index.template.md'));
+  assert.doesNotMatch(installed,/OWNER_CONTEXT|9001-project/);
+  assert.equal(existsSync(file(next,'docs/decisions/9001-project.md')),false);
+  assert.equal(read(original,'docs/decisions/README.md'),privateIndex);
+  assert.equal(existsSync(file(next,'.agents/skills/orasqill-lite/SKILL.md')),false);
+  assert.doesNotMatch(read(next,'AGENTS.md'),/knowledge walk|orasqill-lite/);
 });
 
 test('existing AGENTS remains unchanged and receives a suggested pointer, even in dry-run',t=>{

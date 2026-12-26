@@ -12,6 +12,8 @@ const INDEX='.agent-workflow/index/codebase-map.json';
 const CONFIG='.agent-workflow/config.json';
 const ROUTES=Object.values(agentProfiles).map(x=>x.file);
 const IGNORED=['.agent-workflow/index/','.agent-workflow/config.json','.agent-workflow/routing/','.agent-workflow/state/'];
+const DECISION_INDEX='docs/decisions/README.md';
+const DECISION_INDEX_TEMPLATE='.agent-workflow/examples/decision-index.template.md';
 const SOURCES=[
   '.agents/skills/agent-workflow-orchestrator',
   '.agents/skills/configure-models',
@@ -27,7 +29,6 @@ const SOURCES=[
   '.agent-workflow/config.example.json',
   '.agent-workflow/external-skills.lock.json',
   '.agent-workflow/LICENSE.orasqill.txt',
-  'docs/decisions/README.md',
   'docs/decisions/TEMPLATE.md'
 ];
 const OWNER_DECISION_POINTER='## Owner decisions\n\nBefore changing product behavior, UI, layout or copy, read the applicable Accepted decisions indexed in `docs/decisions/README.md`. Record conflicts as Findings and obtain owner approval; do not overwrite an Accepted decision or invent owner quotes.\n';
@@ -79,6 +80,8 @@ function bundled(){
     }else if(stat.isFile())result.push(rel);
   }
   for(const item of SOURCES)walk(item);
+  if(!result.some(rel=>path.normalize(rel)===path.normalize(DECISION_INDEX_TEMPLATE)))fail('INSTALL_PACKAGE_INCOMPLETE: '+DECISION_INDEX_TEMPLATE);
+  result.push(DECISION_INDEX);
   return result;
 }
 function readIndex(root){
@@ -170,6 +173,11 @@ export function execute(argv){
       for(const rel of assets){
         const dest=path.join(root,rel);
         if(existsSync(dest)){preserved.push(rel);continue;}
+        if(rel===DECISION_INDEX){
+          if(newFile(root,dest,readFileSync(path.join(packageRoot,DECISION_INDEX_TEMPLATE))))created.push(rel);
+          else preserved.push(rel);
+          continue;
+        }
         dirGuard(root,dest,true);
         copyFileSync(path.join(packageRoot,rel),dest,0);
         created.push(rel);
