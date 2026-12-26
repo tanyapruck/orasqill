@@ -8,6 +8,7 @@ import {ID,atomic} from './common.mjs';
 import {withStateLock} from './state-control.mjs';
 import {guardedPath,statMaybe} from './safe-paths.mjs';
 import {layout,readLayout,decisions} from './knowledge-layout.mjs';
+import {walkContext} from './context-walk.mjs';
 
 const MAX_STATE_BYTES=2*1024*1024;
 const MAX_PAGE=50;
@@ -121,7 +122,7 @@ export function taskContext({workspace,id,budget=3000}={}){
   if(packet.estimatedTokens>budget)throw Error('CONTEXT_BUDGET_EXCEEDED: inspect the referenced task plan and handoff; request a larger budget, never omit constraints');
   return packet;
 }
-const USAGE='Usage: orasqill knowledge layout|decisions|report | catalog [--agent all|agy|claude|codex] [--home dir] [--workspace dir] [--query text] [--limit n] [--offset n] | board [--workspace dir] [--status value] [--limit n] [--offset n] | context <task-id> [--workspace dir] [--budget n]';
+const USAGE='Usage: orasqill knowledge layout|decisions|report | catalog [--agent all|agy|claude|codex] [--home dir] [--workspace dir] [--query text] [--limit n] [--offset n] | board [--workspace dir] [--status value] [--limit n] [--offset n] | context <task-id> [--workspace dir] [--budget n] | walk --map relative.json [--workspace dir] [--topic id]';
 export function reportProjection({workspace,audience='owner',language='en',limit=20,offset=0}={}){
   if(!['owner','agent'].includes(audience)||!['en','th'].includes(language))throw Error('INVALID_REPORT_PROFILE');
   const board=taskBoard({workspace,limit,offset});
@@ -183,9 +184,9 @@ function routeContext({workspace,id,query,agent='all',home,budget=3000}={}){
 }
 export function runKnowledge(argv){
   const [action,...rest]=argv;
-  if(!['catalog','board','context','layout','decisions','report','benchmark','route'].includes(action))throw Error(USAGE);
+  if(!['catalog','board','context','layout','decisions','report','benchmark','route','walk'].includes(action))throw Error(USAGE);
   const args=[...rest],id=['context','benchmark','route'].includes(action)?args.shift():undefined;
-  const names=action==='catalog'?['workspace','home','agent','query','limit','offset']:action==='board'?['workspace','status','limit','offset']:['context','benchmark'].includes(action)?['workspace','budget']:action==='route'?['workspace','query','agent','home','budget']:action==='layout'?['workspace','apply','docs','admin','decisions','handoffs','questions','discussion']:action==='decisions'?['workspace','query','limit','offset']:['workspace','audience','language','limit','offset','format','write'];
+  const names=action==='walk'?['workspace','map','topic']:action==='catalog'?['workspace','home','agent','query','limit','offset']:action==='board'?['workspace','status','limit','offset']:['context','benchmark'].includes(action)?['workspace','budget']:action==='route'?['workspace','query','agent','home','budget']:action==='layout'?['workspace','apply','docs','admin','decisions','handoffs','questions','discussion']:action==='decisions'?['workspace','query','limit','offset']:['workspace','audience','language','limit','offset','format','write'];
   if(args.length%2)throw Error(USAGE);
   const opts={};
   for(let i=0;i<args.length;i+=2){
@@ -193,6 +194,7 @@ export function runKnowledge(argv){
     if(!args[i].startsWith('--')||!names.includes(name)||own(opts,name)||!value||value.startsWith('--'))throw Error('INVALID_OPTION: '+args[i]);
     opts[name]=['limit','offset','budget'].includes(name)?Number(value):value;
   }
+  if(action==='walk')return walkContext(opts);
   if(action==='catalog')return skillCatalog(opts);
   if(action==='board')return taskBoard(opts);
   if(action==='context')return taskContext({...opts,id});

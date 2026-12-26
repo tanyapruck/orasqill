@@ -305,6 +305,17 @@ For an explicitly owner-selected, stopped-writer handoff in a scoped Git STANDAR
 ### Action-needed status and bound-evidence readiness
 On `begin` / `gate execute`, exit 3 with readPolicy FULL_RECORD_REQUIRED means read original records and verify the nextStep (or validation if null); it is not an instruction to abandon the task or downgrade risk. A CHECKPOINT_CHANGED response means retry the read after the writer is idle. For new bound plans and host preparation, preflight names, types and limits without reading excluded contents. BOUND_EVIDENCE_UNAVAILABLE means resolve the incompatible scope/source before starting or resuming; do not weaken exclusions, auto-rebaseline or claim bound validation. Strict validation may still detect later changes or unavailable content. Names-only readiness is not evidence of source integrity.
 
+## Optional ICM-inspired context routing
+
+Use the [optional routing and Lite guide](context-routing.md) when a handoff or project navigation problem warrants it. Existing commands and initialization are unchanged.
+
+```sh
+orasqill knowledge walk --workspace . --map docs/routes.json --topic save
+orasqill knowledge walk --workspace . --map docs/routes.json
+```
+
+Checks explicitly declared paths and stable, unique Markdown anchors in a bounded local route manifest; no scanning, mutation, content output or model calls. Does not assess semantic correctness or provide task/audit acceptance.
+
 ## Compact knowledge projections (first increment)
 
 Read-only, local JSON; no model invocation or file changes. Use `--workspace <dir>` to select the initialized workspace for board/context, or let those commands find the nearest initialized ancestor. For catalog, omit `--workspace` to audit installed user skills only, or supply it to include the selected workspace's skills. Optional `--home <dir>` supports isolated fixtures. Metadata and reported checkpoint fields are untrusted hints, not authorization or proof of skill readiness. Do not export private task data by default.

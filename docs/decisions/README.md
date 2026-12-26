@@ -11,6 +11,7 @@ Add a row whenever a decision is accepted or superseded. Keep old entries for tr
 | [0001](0001-audit-authority.md) | Orchestration | Owner-selected audit authority; lower tiers worker-only | Accepted | `AGENTS.md`, `.agents/skills/**`, audit and acceptance workflows |
 | [0002](0002-approve-once-resume-anywhere.md) | Workflow design | Approve once; resume anywhere; minimize total token use | Accepted | `AGENTS.md`, `.agents/skills/**`, `.agent-workflow/bin/**`, `docs/**` |
 | [0003](0003-compact-agent-timeline.md) | Continuity | Latest receiver identity; compact history | Accepted | `.agent-workflow/bin/**`, `.agents/skills/**` |
+| [0004](0004-optional-context-routing.md) | Context efficiency | Opt-in Lite handoff and explicit route checking, preserving existing authority | Accepted | `.agents/skills/orasqill-lite/**`, `.claude/skills/orasqill-lite/**`, `.agent-workflow/bin/context-walk.mjs`, `.agent-workflow/bin/knowledge.mjs`, `docs/context-routing.md` |
 
 ## Rules
 

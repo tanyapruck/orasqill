@@ -2,13 +2,9 @@
 
 **Give your coding agents a map, a plan, and a clean handoff.**
 
-Coding agents are fast—until they search the same files, repeat decisions, or lose track of unfinished work.
+Works with **Claude Code**, **Codex**, and optional **Other Model** routing. Your decisions and code stay yours.
 
-Orasqill works with **Claude Code**, **Codex**, and optional **Other Model** routing. You retain control of decisions and code.
-
-**No more rethinking the same decisions. No more chasing new issues and forgetting the original task.**
-
-Orasqill keeps agents on plan and preserves owner decisions across handoffs.
+Prefer a quiet handoff? [Orasqill Lite and context routing](docs/context-routing.md) is opt-in. Existing workflows stay intact. Thanks to [RinDig's ICM Architect](https://github.com/RinDig/icm-architect) for the inspiration.
 
 ## Customer Guide
 
